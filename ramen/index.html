@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ramen Hoshi</title>
+<meta name="description" content="Un petit jeu de gestion de restaurant de ramen à Tokyo, en français. On prépare des bols (bouillon shoyu, miso ou tonkotsu et garnitures) pour servir les clients avant qu'ils perdent patience, on gagne des yens, puis on achète des améliorations entre les journées. Style comptoir de ramen dessiné, rideau rouge, bois, jeu de cuisine façon arcade.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: un jeu d'arcade doux et pressé, comme un service du soir
+   IDEA: le comptoir d'un petit restaurant de ramen : rideau noren, clients assis, cuisine devant toi
+   PICTURE: la scène du comptoir avec les clients et le bol en préparation
+   COLOUR and TYPE: rouge noren, bois chaud, blanc vapeur, accent jaune lanterne ; Zen Maru Gothic
+   LAYOUT: barre d'infos, scène du comptoir, cuisine avec boutons ; empilé sur mobile */
+:root{color-scheme:light dark;--bg:light-dark(#f7f3ee,#1a1412);--ink:light-dark(#2a1c16,#f3e9e2);--mut:light-dark(#77655a,#b8a79c);--red:#b3241f;--wood:#8a5532;--wood2:#6b3f24;--lan:#f4b63c;--card:light-dark(#fff,#251c19);--line:light-dark(#e6dad0,#3d302b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Zen Maru Gothic",system-ui,sans-serif;overflow-x:clip}
+h1,h2{margin:0;line-height:1.1;text-wrap:balance}
+button{font:inherit;font-weight:700;cursor:pointer;min-height:44px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);padding:8px 14px}
+button:focus-visible{outline:3px solid var(--lan);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.app{max-width:980px;margin:auto;padding:16px max(3vw,12px) 40px}
+.hd{display:flex;justify-content:space-between;align-items:end;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.hd h1{font-size:clamp(28px,5vw,44px);font-weight:900}
+.hd p{margin:0;color:var(--mut)}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.st{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:6px 12px}
+.st small{display:block;color:var(--mut);font-size:13px}
+.st b{font-size:22px;font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(max-width:520px){.st b{font-size:18px}.st{padding:6px 8px}}
+</style>
+<div class="app">
+<div class="hd"><div><h1>Ramen Hoshi</h1><p>Ton petit restaurant de ramen à Tokyo. Sers vite, sers juste.</p></div></div>
+<div class="stats">
+  <div class="st"><small>Jour</small><b id="sDay">1</b></div>
+  <div class="st"><small>Caisse</small><b id="sYen">0 ¥</b></div>
+  <div class="st"><small>Temps</small><b id="sTime">75 s</b></div>
+  <div class="st"><small>Clients contents</small><b id="sHappy">0</b></div>
+</div>
+
+<style>
+.scene{position:relative;border-radius:18px;overflow:hidden;background:linear-gradient(#3a2620,#2b1b16);box-shadow:0 12px 30px rgba(0,0,0,.25)}
+.noren{display:flex;gap:4px;padding:0 4%;height:56px}
+.noren div{flex:1;background:var(--red);border-radius:0 0 8px 8px;display:grid;place-items:center;color:#fff;font-weight:900;font-size:22px;box-shadow:inset 0 -6px 0 rgba(0,0,0,.18)}
+.lant{position:absolute;top:8px;width:34px;height:46px;border-radius:16px;background:radial-gradient(circle at 40% 35%,#ffe7a8,var(--lan) 60%,#c9831a);box-shadow:0 0 30px rgba(244,182,60,.6)}
+.seats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:16px 3% 0;min-height:250px;align-items:end}
+.seat{position:relative;display:flex;flex-direction:column;align-items:center;cursor:pointer;border-radius:14px;padding:4px 0 0;transition:transform .15s}
+.seat.empty{cursor:default;opacity:.35}
+.seat.locked{opacity:.15;cursor:default}
+.seat:not(.empty):not(.locked):hover{transform:translateY(-3px)}
+.bub{background:#fff;color:#2a1c16;border-radius:14px;padding:4px 6px 2px;width:min(100%,130px);text-align:center;font-size:12px;font-weight:700;position:relative;margin-bottom:6px}
+.bub::after{content:"";position:absolute;bottom:-7px;left:50%;margin-left:-7px;border:7px solid transparent;border-top-color:#fff;border-bottom:0}
+.bub svg{width:64px;height:48px;display:block;margin:auto}
+.pat{height:7px;border-radius:4px;background:rgba(0,0,0,.15);overflow:hidden;margin-top:3px}.pat i{display:block;height:100%;border-radius:4px}
+.face{width:min(92px,100%);height:auto}
+.counter{height:34px;background:linear-gradient(var(--wood),var(--wood2));border-top:4px solid #a56a40;position:relative;z-index:1}
+.pop{position:absolute;left:50%;top:30%;transform:translateX(-50%);font-weight:900;font-size:22px;color:var(--lan);text-shadow:0 2px 0 #000;animation:up 1s forwards;pointer-events:none;white-space:nowrap}
+@keyframes up{to{transform:translate(-50%,-50px);opacity:0}}
+.seat.mad{animation:shake .4s}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+@media(max-width:600px){.seats{min-height:200px;gap:2px}.bub{font-size:11px}.bub svg{width:48px;height:36px}.noren div{font-size:16px}}
+</style>
+<div class="scene">
+  <div class="noren"><div>ら</div><div>ー</div><div>め</div><div>ん</div></div>
+  <div class="lant" style="left:3%"></div><div class="lant" style="right:3%"></div>
+  <div class="seats" id="seats"></div>
+  <div class="counter"></div>
+</div>
+
+<style>
+.kitchen{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:16px;margin-top:14px;align-items:start}
+@media(max-width:600px){.kitchen{grid-template-columns:minmax(0,1fr)}}
+.potbox{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:12px;text-align:center}
+.potbox svg{width:100%;max-width:190px;height:auto}
+.prog{height:10px;border-radius:5px;background:var(--line);overflow:hidden;margin:6px 0}.prog i{display:block;height:100%;background:var(--lan);width:0}
+.ctl{display:grid;gap:10px}
+.ctl h2{font-size:15px;color:var(--mut);font-weight:700}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.btns button{display:flex;align-items:center;gap:8px}
+.btns button i{width:18px;height:18px;border-radius:50%;display:inline-block;border:2px solid rgba(0,0,0,.2)}
+.btns button[aria-pressed=true]{border-color:var(--red);background:color-mix(in srgb,var(--red) 14%,var(--card))}
+.btns kbd{font:12px/1 system-ui;color:var(--mut)}
+.help{color:var(--mut);font-size:14px;margin:0}
+.red{background:var(--red);border-color:var(--red);color:#fff}
+</style>
+<div class="kitchen">
+  <div class="potbox"><div id="bowlBig"></div><div class="prog"><i id="cook"></i></div><div id="bowlTxt" style="font-weight:700">Bol vide</div></div>
+  <div class="ctl">
+    <div><h2>1. Choisis le bouillon (il cuit quelques secondes)</h2><div class="btns" id="broths"></div></div>
+    <div><h2>2. Ajoute les garnitures</h2><div class="btns" id="tops"></div></div>
+    <div><h2>3. Clique sur le client qui a commandé ce bol</h2>
+      <div class="btns"><button id="trash">Jeter le bol <kbd>X</kbd></button><button id="start" class="red">Ouvrir le restaurant</button></div></div>
+    <p class="help">Raccourcis clavier : 1, 2, 3 pour les bouillons, Q W E R T pour les garnitures. Plus le client est servi vite, plus le pourboire est gros. Un mauvais bol = client fâché.</p>
+  </div>
+</div>
+</div>
+
+<style>
+.ov{position:fixed;inset:0;background:rgba(20,10,8,.6);display:grid;place-items:center;padding:16px;z-index:9}
+.box{background:var(--card);border-radius:20px;padding:22px;width:min(560px,100%);max-height:92vh;overflow:auto}
+.box h2{font-size:28px;font-weight:900;margin-bottom:6px}
+.sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.sum div{border:2px solid var(--line);border-radius:12px;padding:8px;text-align:center}.sum b{display:block;font-size:22px}
+.shop{display:grid;gap:8px;margin:10px 0 16px}
+.it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;border:2px solid var(--line);border-radius:12px;padding:10px 12px}
+.it small{display:block;color:var(--mut)}
+</style>
+<div class="ov" id="ov" hidden><div class="box" id="box"></div></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const B={shoyu:{n:'Shoyu',c:'#7a4b22',k:'1'},miso:{n:'Miso',c:'#c98b3c',k:'2'},tonkotsu:{n:'Tonkotsu',c:'#efe3cc',k:'3'}};
+const T={oeuf:{n:'Œuf',c:'#f6c343',k:'q',p:150},chashu:{n:'Chashu',c:'#d98f86',k:'w',p:200},nori:{n:'Nori',c:'#1f3a2b',k:'e',p:100},negi:{n:'Ciboule',c:'#6fbf4a',k:'r',p:100},mais:{n:'Maïs',c:'#f2d03b',k:'t',p:120}};
+const SKIN=['#f3cfb3','#e0ac85','#c68a62','#8d5a3b','#f6dccb'],HAIR=['#1b1210','#3b2416','#8a4b22','#d9a441','#b8b8c0','#7a1f3a'];
+const g={day:1,yen:0,happy:0,unl:['oeuf','chashu','nori'],speed:0,decor:0,nseats:2,best:0};
+try{const s=JSON.parse(localStorage.getItem('ramen-save')||'null');if(s)Object.assign(g,s)}catch(e){}
+const save=()=>{try{localStorage.setItem('ramen-save',JSON.stringify(g))}catch(e){}};
+let seats=[null,null,null,null],bowl=null,open=false,tLeft=0,spawnT=0,dayStats={};
+const fmt=n=>n.toLocaleString('fr-FR')+' ¥';
+
+function bowlSVG(b,tops,big){
+  const col=b?B[b].c:'#ddd';let s='<svg viewBox="0 0 120 90" xmlns="http://www.w3.org/2000/svg">';
+  if(big&&b)s+='<path d="M45 18c-6-8 6-12 0-20M60 16c-6-8 6-12 0-20M75 18c-6-8 6-12 0-20" stroke="#bbb" stroke-width="3" fill="none" opacity=".6"/>';
+  s+='<ellipse cx="60" cy="40" rx="52" ry="14" fill="#2a2a2a"/><ellipse cx="60" cy="40" rx="46" ry="11" fill="'+col+'"/>';
+  const pos=[[38,38],[60,36],[82,39],[50,43],[72,43]];
+  (tops||[]).forEach((t,i)=>{const [x,y]=pos[i%5];
+    if(t==='oeuf')s+='<ellipse cx="'+x+'" cy="'+y+'" rx="9" ry="6" fill="#fff"/><circle cx="'+x+'" cy="'+y+'" r="4" fill="#f6a623"/>';
+    if(t==='chashu')s+='<ellipse cx="'+x+'" cy="'+y+'" rx="10" ry="6" fill="#d98f86" stroke="#8b4a3c" stroke-width="2"/><path d="M'+(x-4)+' '+y+'q4 -4 8 0" stroke="#8b4a3c" fill="none" stroke-width="1.5"/>';
+    if(t==='nori')s+='<rect x="'+(x-5)+'" y="'+(y-12)+'" width="10" height="16" rx="1" fill="#1f3a2b" transform="rotate(-12 '+x+' '+y+')"/>';
+    if(t==='negi')s+='<g fill="#6fbf4a"><circle cx="'+(x-5)+'" cy="'+y+'" r="2.4"/><circle cx="'+x+'" cy="'+(y-3)+'" r="2.4"/><circle cx="'+(x+5)+'" cy="'+(y+1)+'" r="2.4"/><circle cx="'+(x+1)+'" cy="'+(y+3)+'" r="2.4"/></g>';
+    if(t==='mais')s+='<g fill="#f2d03b"><circle cx="'+(x-4)+'" cy="'+y+'" r="2.6"/><circle cx="'+(x+1)+'" cy="'+(y-2)+'" r="2.6"/><circle cx="'+(x+5)+'" cy="'+(y+1)+'" r="2.6"/><circle cx="'+x+'" cy="'+(y+3)+'" r="2.6"/></g>';
+  });
+  s+='<path d="M8 40q4 44 52 44t52-44" fill="#b3241f"/><path d="M14 48q8 30 46 30" stroke="#fff" stroke-opacity=".35" stroke-width="3" fill="none"/><path d="M30 62h60" stroke="#fff" stroke-width="2" stroke-dasharray="4 4" opacity=".5"/>';
+  if(big)s+='<path d="M96 6l-30 34M104 10l-34 32" stroke="#c99a5b" stroke-width="3.5" stroke-linecap="round"/>';
+  return s+'</svg>'}
+function faceSVG(c,mood){
+  const m=mood>0.5?'<path d="M40 64q10 9 20 0" stroke="#3a2016" stroke-width="3" fill="none" stroke-linecap="round"/>':mood>0.25?'<path d="M41 66h18" stroke="#3a2016" stroke-width="3" stroke-linecap="round"/>':'<path d="M40 70q10 -8 20 0" stroke="#3a2016" stroke-width="3" fill="none" stroke-linecap="round"/>';
+  const brow=mood<=0.25?'<path d="M33 41l10 4M67 41l-10 4" stroke="#3a2016" stroke-width="3" stroke-linecap="round"/>':'';
+  const hair=c.h%3===0?'<path d="M22 48q0-34 28-34t28 34q-6-16-28-18q-22 2-28 18z" fill="'+c.hc+'"/>':c.h%3===1?'<path d="M20 52q-2-38 30-38t30 38l-6 22q2-30-24-36q-26 6-24 36z" fill="'+c.hc+'"/>':'<path d="M24 44q2-28 26-28t26 28h-52z" fill="'+c.hc+'"/><circle cx="50" cy="14" r="9" fill="'+c.hc+'"/>';
+  return '<svg class="face" viewBox="0 0 100 110"><path d="M18 110q4-26 32-26t32 26z" fill="'+c.sh+'"/><circle cx="50" cy="54" r="28" fill="'+c.sk+'"/>'+hair+brow+'<circle cx="40" cy="52" r="3.5" fill="#2a1a12"/><circle cx="60" cy="52" r="3.5" fill="#2a1a12"/><circle cx="33" cy="62" r="4" fill="#f08a7a" opacity=".45"/><circle cx="67" cy="62" r="4" fill="#f08a7a" opacity=".45"/>'+m+'</svg>'}
+
+const R=a=>a[Math.floor(Math.random()*a.length)];
+function newCust(){
+  const ks=Object.keys(B),nt=g.day===1?1:Math.random()<0.5?1:2,tops=[...g.unl].sort(()=>Math.random()-.5).slice(0,nt);
+  const max=(16-Math.min(g.day,8)*0.6)*(1+g.decor*0.25);
+  return {b:R(ks),t:tops,pat:max,max,c:{sk:R(SKIN),hc:R(HAIR),h:Math.floor(Math.random()*3),sh:R(['#3a5a40','#7a2e3a','#4a4a6a','#c0782f','#2d2d2d'])}}}
+function renderSeats(){
+  $('seats').innerHTML=seats.map((c,i)=>{
+    if(i>=g.nseats)return '<div class="seat locked"><div class="bub">Siège fermé</div></div>';
+    if(!c)return '<div class="seat empty" data-i="'+i+'"><div class="bub">Libre</div></div>';
+    const f=c.pat/c.max,col=f>0.5?'#4caf50':f>0.25?'#f4b63c':'#d63a2f';
+    return '<div class="seat" data-i="'+i+'" role="button" tabindex="0" aria-label="Servir le client '+(i+1)+'"><div class="bub">'+bowlSVG(c.b,c.t)+B[c.b].n+' · '+c.t.map(t=>T[t].n).join(', ')+'<div class="pat"><i style="width:'+(f*100)+'%;background:'+col+'"></i></div></div>'+faceSVG(c.c,f)+'</div>'}).join('')}
+function renderBowl(){
+  $('bowlBig').innerHTML=bowlSVG(bowl&&bowl.ready?bowl.b:null,bowl?bowl.t:[],true);
+  $('cook').style.width=bowl?Math.min(100,bowl.cook*100)+'%':'0';
+  $('bowlTxt').textContent=!bowl?'Bol vide':!bowl.ready?'Le '+B[bowl.b].n+' cuit…':B[bowl.b].n+(bowl.t.length?' + '+bowl.t.map(t=>T[t].n).join(', '):'')+' : prêt à servir';
+  for(const b of $('broths').children)b.setAttribute('aria-pressed',!!bowl&&bowl.b===b.dataset.b);
+  for(const b of $('tops').children){b.setAttribute('aria-pressed',!!bowl&&bowl.t.includes(b.dataset.t));b.disabled=!bowl||!bowl.ready}}
+function buildBtns(){
+  $('broths').innerHTML=Object.entries(B).map(([k,v])=>'<button data-b="'+k+'"><i style="background:'+v.c+'"></i>'+v.n+' <kbd>'+v.k+'</kbd></button>').join('');
+  $('tops').innerHTML=g.unl.map(k=>'<button data-t="'+k+'"><i style="background:'+T[k].c+'"></i>'+T[k].n+' <kbd>'+T[k].k.toUpperCase()+'</kbd></button>').join('');
+  renderBowl()}
+function stats(){$('sDay').textContent=g.day;$('sYen').textContent=fmt(g.yen);$('sTime').textContent=Math.ceil(tLeft)+' s';$('sHappy').textContent=dayStats.ok||0}
+function pickBroth(k){if(!open)return;if(bowl&&!bowl.ready)return;bowl={b:k,t:[],cook:0,ready:false};renderBowl()}
+function pickTop(k){if(!bowl||!bowl.ready||!g.unl.includes(k))return;const i=bowl.t.indexOf(k);if(i>=0)bowl.t.splice(i,1);else if(bowl.t.length<3)bowl.t.push(k);renderBowl()}
+function pop(i,txt){const el=$('seats').children[i];if(!el)return;const p=document.createElement('div');p.className='pop';p.textContent=txt;el.appendChild(p);setTimeout(()=>p.remove(),1000)}
+function serve(i){
+  const c=seats[i];if(!open||!c||!bowl||!bowl.ready)return;
+  const same=c.b===bowl.b&&c.t.length===bowl.t.length&&c.t.every(t=>bowl.t.includes(t));
+  if(same){const price=600+c.t.reduce((s,t)=>s+T[t].p,0),tip=Math.round(price*0.5*c.pat/c.max/10)*10;g.yen+=price+tip;dayStats.earn+=price+tip;dayStats.ok++;dayStats.tips+=tip;seats[i]=null;bowl=null;renderSeats();pop(i,'+'+fmt(price+tip));}
+  else{dayStats.bad++;seats[i]=null;bowl=null;renderSeats();pop(i,'Ce n\'est pas ma commande !')}
+  renderBowl();stats()}
+$('broths').addEventListener('click',e=>{const b=e.target.closest('button');if(b)pickBroth(b.dataset.b)});
+$('tops').addEventListener('click',e=>{const b=e.target.closest('button');if(b)pickTop(b.dataset.t)});
+$('seats').addEventListener('click',e=>{const s=e.target.closest('.seat');if(s&&s.dataset.i)serve(+s.dataset.i)});
+$('seats').addEventListener('keydown',e=>{if(e.key==='Enter'){const s=e.target.closest('.seat');if(s&&s.dataset.i)serve(+s.dataset.i)}});
+$('trash').onclick=()=>{bowl=null;renderBowl()};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const k=e.key.toLowerCase();
+  for(const [n,v] of Object.entries(B))if(v.k===k)pickBroth(n);
+  for(const [n,v] of Object.entries(T))if(v.k===k)pickTop(n);
+  if(k==='x'){bowl=null;renderBowl()}});
+
+let last=0;
+function tick(now){
+  const dt=Math.min(0.1,(now-last)/1000||0);last=now;
+  if(open){
+    tLeft-=dt;
+    if(bowl&&!bowl.ready){bowl.cook+=dt/(2.6*Math.pow(0.7,g.speed));if(bowl.cook>=1){bowl.cook=1;bowl.ready=true}renderBowl()}
+    let ch=false;
+    seats.forEach((c,i)=>{if(!c)return;c.pat-=dt;if(c.pat<=0){seats[i]=null;dayStats.left++;ch=true;pop(i,'Trop long…')}});
+    spawnT-=dt;
+    if(spawnT<=0&&tLeft>4){const free=seats.map((c,i)=>!c&&i<g.nseats?i:-1).filter(i=>i>=0);if(free.length){seats[R(free)]=newCust();ch=true}spawnT=Math.max(2.2,5.2-g.day*0.35)*(0.8+Math.random()*0.4)}
+    if(Math.floor(now/250)!==Math.floor((now-dt*1000)/250)||ch)renderSeats();
+    stats();
+    if(tLeft<=0)endDay();
+  }
+  requestAnimationFrame(tick)}
+requestAnimationFrame(t=>{last=t;tick(t)});
+
+$('start').onclick=startDay;
+function startDay(){if(open)return;$('ov').hidden=true;open=true;tLeft=75;spawnT=0.5;seats=[null,null,null,null];bowl=null;dayStats={earn:0,ok:0,bad:0,left:0,tips:0};$('start').disabled=true;$('start').textContent='Service en cours…';renderSeats();buildBtns()}
+const SHOP=[
+ {id:'speed',n:'Fourneau à gaz puissant',d:'Le bouillon cuit 30 % plus vite.',max:3,cost:l=>1500*(l+1)},
+ {id:'decor',n:'Déco et musique douce',d:'Les clients sont 25 % plus patients.',max:3,cost:l=>1200*(l+1)},
+ {id:'nseats',n:'Un siège de plus au comptoir',d:'Plus de clients en même temps (jusqu\'à 4).',max:4,base:2,cost:l=>2500*(l-1)},
+ {id:'negi',n:'Nouvelle garniture : ciboule',d:'+100 ¥ par bol qui en contient.',once:true,cost:()=>1000},
+ {id:'mais',n:'Nouvelle garniture : maïs',d:'+120 ¥ par bol qui en contient.',once:true,cost:()=>1600},
+];
+function endDay(){
+  open=false;tLeft=0;seats=[null,null,null,null];bowl=null;renderSeats();renderBowl();stats();
+  const d=dayStats;g.best=Math.max(g.best,d.earn);g.day++;save();
+  const box=$('box');
+  const shopHtml=()=>SHOP.map(s=>{let lvl,done,cost;
+    if(s.once){done=g.unl.includes(s.id);cost=s.cost()}else{lvl=g[s.id];done=lvl>=s.max;cost=s.cost(lvl)}
+    return '<div class="it"><div><b>'+s.n+'</b><small>'+s.d+(s.once?'':' Niveau '+(s.id==='nseats'?g.nseats+' sièges':lvl+'/'+s.max))+'</small></div><button data-s="'+s.id+'" '+(done||g.yen<cost?'disabled':'')+'>'+(done?'Acheté':fmt(cost))+'</button></div>'}).join('');
+  const draw=()=>{box.innerHTML='<h2>Fin du jour '+(g.day-1)+'</h2><p style="margin:0;color:var(--mut)">'+(d.ok>=12?'Service incroyable, tout Tokyo parle de toi.':d.ok>=7?'Belle journée, les clients reviendront.':'Journée difficile. Demain sera meilleur !')+'</p><div class="sum"><div><b>'+d.ok+'</b>servis</div><div><b>'+(d.bad+d.left)+'</b>fâchés</div><div><b>'+fmt(d.earn)+'</b>gagnés</div></div><p style="margin:0">Dont '+fmt(d.tips)+' de pourboires. Caisse : <b>'+fmt(g.yen)+'</b>. Record d\'une journée : '+fmt(g.best)+'.</p><h2 style="font-size:20px;margin-top:14px">Boutique</h2><div class="shop">'+shopHtml()+'</div><div class="btns"><button class="red" id="next">Ouvrir le jour '+g.day+'</button><button id="wipe">Recommencer à zéro</button></div><p class="help" style="margin-top:10px">Chaque jour, les clients arrivent plus vite et sont un peu moins patients.</p>';
+    $('next').onclick=startDay;
+    $('wipe').onclick=()=>{Object.assign(g,{day:1,yen:0,unl:['oeuf','chashu','nori'],speed:0,decor:0,nseats:2,best:0});save();buildBtns();stats();$('ov').hidden=true;$('start').disabled=false;$('start').textContent='Ouvrir le restaurant'};
+    box.querySelector('.shop').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const s=SHOP.find(x=>x.id===b.dataset.s);
+      const cost=s.once?s.cost():s.cost(g[s.id]);if(g.yen<cost)return;g.yen-=cost;if(s.once)g.unl.push(s.id);else g[s.id]++;save();buildBtns();stats();draw()}};
+  draw();$('ov').hidden=false;$('start').disabled=false;$('start').textContent='Ouvrir le jour '+g.day;
+}
+buildBtns();renderSeats();stats();
+if(g.day>1)$('start').textContent='Ouvrir le jour '+g.day;
+}
+</script>
+</body>
+</html>

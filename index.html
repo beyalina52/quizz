@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mini-jeux</title>
+<meta name="description" content="Six mini-jeux dans le navigateur : simulateur de booking de produits financiers, trader d'un mois, conseillère bancaire, entraîneur d'échecs, restaurant de ramen et quiz de culture générale à plusieurs.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f2ee,#131314);--ink:light-dark(#171717,#efeeec);--mut:light-dark(#5f5d5a,#a9a7a4);--card:light-dark(#fff,#1d1d1f);--line:light-dark(#e0ddd7,#343437)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Libre Franklin",system-ui,sans-serif}
+.wrap{max-width:1100px;margin:auto;padding:clamp(28px,5vw,64px) max(5vw,16px)}
+h1{font-size:clamp(34px,6vw,58px);font-weight:900;line-height:1.02;margin:0 0 10px;text-wrap:balance}
+.lead{color:var(--mut);max-width:60ch;margin:0 0 30px}
+h2{font-size:15px;font-weight:800;color:var(--mut);margin:28px 0 12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}
+a.g{display:grid;grid-template-rows:auto 1fr auto;gap:8px;text-decoration:none;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;border-top:6px solid var(--c);transition:transform .15s,box-shadow .15s}
+a.g:hover,a.g:focus-visible{transform:translateY(-3px);box-shadow:0 10px 24px rgba(0,0,0,.08);outline:none}
+a.g:focus-visible{outline:3px solid var(--c);outline-offset:2px}
+.g h3{font-size:22px;font-weight:900;margin:0}
+.g p{margin:0;color:var(--mut);font-size:15px}
+.g span{font-weight:800;font-size:15px;color:var(--c)}
+footer{margin-top:40px;color:var(--mut);font-size:14px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Mini-jeux</h1>
+  <p class="lead">Des petits jeux à ouvrir dans le navigateur pour apprendre la finance en s'amusant, réviser les échecs ou défier un pote en culture générale.</p>
+
+  <h2>Finance</h2>
+  <div class="grid">
+    <a class="g" href="booking/" style="--c:#c8102e"><h3>Simulateur de booking</h3><p>Lis la fiche d'un produit financier inventé (obligation, swap, Athéna, Phoenix, Digitale…) et booke ses dates, coupons et montants. Correction et note sur 20.</p><span>Jouer</span></a>
+    <a class="g" href="trader/" style="--c:#0f8a4a"><h3>Trader d'un mois</h3><p>10 000 € et 25 jours de bourse. Une news par jour, des frais, des dividendes, des rumeurs : feras-tu mieux que « acheter et attendre » ?</p><span>Jouer</span></a>
+    <a class="g" href="banque/" style="--c:#7d1a32"><h3>Conseillère bancaire</h3><p>Accepte ou refuse des demandes de crédit : mensualité, taux d'endettement, reste à vivre, et des clients qui mentent sur leurs revenus.</p><span>Jouer</span></a>
+  </div>
+
+  <h2>Pour se détendre</h2>
+  <div class="grid">
+    <a class="g" href="quiz/" style="--c:#ff5a36"><h3>Quiz entre potes</h3><p>Culture générale à plusieurs, chacun sur son ordinateur : un code à 4 lettres, 10 questions chronométrées, classement en direct.</p><span>Jouer</span></a>
+    <a class="g" href="echecs/" style="--c:#8a5532"><h3>Entraîneur d'échecs</h3><p>Exercices tactiques (mats, fourchettes, clouages), parties contre un robot à 3 niveaux avec coach, et les règles d'or.</p><span>Jouer</span></a>
+    <a class="g" href="ramen/" style="--c:#b3241f"><h3>Ramen Hoshi</h3><p>Tiens un restaurant de ramen à Tokyo : prépare les bons bols avant que les clients s'impatientent, puis améliore ta boutique.</p><span>Jouer</span></a>
+  </div>
+  <footer>Projet personnel, réalisé avec l'aide de Claude. Les entreprises et produits financiers des jeux sont fictifs.</footer>
+</div>
+</body>
+</html>

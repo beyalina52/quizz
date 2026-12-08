@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quiz entre potes</title>
+<meta name="description" content="Un quiz de culture générale multijoueur en français, à jouer à plusieurs chacun sur son ordinateur : on crée une partie, on partage un code de 4 lettres, puis tout le monde répond aux mêmes 10 questions en même temps avec un chrono, un bonus de rapidité et un classement en direct. Histoire, géographie, sciences, arts, sport, cinéma. Style jeu télé avec quatre grosses réponses colorées.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: un jeu télé entre amis, rapide et taquin
+   IDEA: le plateau d'un jeu télévisé : grand écran de question, quatre pupitres de couleur, tableau des scores
+   PICTURE: la question en grand avec ses quatre réponses colorées et le chrono
+   COLOUR and TYPE: fond corail clair, encre profonde, quatre couleurs de pupitre (rouge, jaune, vert, violet) ; Nunito
+   LAYOUT: en-tête, écran principal qui change (accueil, salon, question, résultats), scores à côté ; empilé sur mobile */
+:root{color-scheme:light dark;--bg:light-dark(#fff4ee,#17121a);--ink:light-dark(#1d1424,#f6eef4);--mut:light-dark(#6e5f6a,#b9aab4);--card:light-dark(#fff,#221b26);--line:light-dark(#f1ddd3,#3a2f3e);--acc:#ff5a36;--a0:#e8384f;--a1:#f2a516;--a2:#1f9d63;--a3:#7a4bd1}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;line-height:1.08;text-wrap:balance}
+button,input{font:inherit;font-size:17px;color:var(--ink)}
+button{cursor:pointer;min-height:48px;border-radius:14px;border:2px solid var(--line);background:var(--card);padding:10px 18px;font-weight:800}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+.go{background:var(--acc);border-color:var(--acc);color:#fff}
+input{min-height:48px;border-radius:14px;border:2px solid var(--line);background:var(--card);padding:8px 14px;width:100%}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.app{max-width:1100px;margin:auto;padding:18px max(4vw,12px) 40px}
+.hd{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.hd h1{font-size:clamp(28px,4.5vw,42px);font-weight:900}
+.pill{border-radius:999px;padding:6px 14px;background:var(--card);border:2px solid var(--line);font-weight:800;font-size:15px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,280px);gap:16px;align-items:start}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+.stage{background:var(--card);border:2px solid var(--line);border-radius:22px;padding:clamp(18px,3vw,30px);min-height:420px}
+.side{background:var(--card);border:2px solid var(--line);border-radius:22px;padding:18px}
+.side h2{font-size:20px;font-weight:900;margin-bottom:10px}
+.pl{display:grid;gap:8px}
+.pr{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 10px;border-radius:12px;background:var(--bg)}
+.pr .rk{font-weight:900;color:var(--mut)}.pr b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pr span{font-weight:900;font-variant-numeric:tabular-nums}
+.pr small{display:block;color:var(--mut);font-size:13px;font-weight:600}
+.me{outline:2px solid var(--acc)}
+.mut{color:var(--mut)}
+</style>
+<div class="app">
+<div class="hd"><h1>Quiz entre potes</h1><span class="pill" id="net">Prêt</span></div>
+<div class="grid">
+<main class="stage" id="stage">
+
+<style>
+.home h2{font-size:clamp(26px,4vw,38px);font-weight:900;margin-bottom:8px}
+.home .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-top:18px}
+@media(max-width:600px){.home .row{grid-template-columns:minmax(0,1fr)}}
+.box{border:2px solid var(--line);border-radius:18px;padding:16px;display:grid;gap:10px}
+.box h3{font-size:19px;font-weight:900}
+label{font-weight:800;font-size:15px}
+.code{font-size:clamp(44px,9vw,76px);font-weight:900;letter-spacing:.12em;color:var(--acc);line-height:1}
+</style>
+<section class="home" id="vHome">
+  <h2>Qui est le plus cultivé ?</h2>
+  <p class="mut" style="margin:0">10 questions, 20 secondes chacune. Bonne réponse = 100 points, plus un bonus si tu réponds vite. Chacun joue sur son ordinateur, en même temps.</p>
+  <div style="margin-top:16px;max-width:360px"><label for="nick">Ton pseudo</label><input id="nick" maxlength="16" autocomplete="off" placeholder="ex. Bibs"></div>
+  <div class="row">
+    <div class="box"><h3>Créer une partie</h3><p class="mut" style="margin:0;font-size:15px">Tu reçois un code à donner à ton pote.</p><button class="go" id="bCreate">Créer</button></div>
+    <div class="box"><h3>Rejoindre une partie</h3><input id="joinCode" maxlength="4" placeholder="Code à 4 lettres" autocomplete="off" style="text-transform:uppercase"><button id="bJoin">Rejoindre</button></div>
+  </div>
+  <p class="mut" id="homeMsg" style="margin:14px 0 0;font-size:15px"></p>
+  <button id="bSolo" style="margin-top:8px">Jouer seule pour s'entraîner</button>
+</section>
+
+<section id="vLobby" hidden>
+  <p class="mut" style="margin:0">Code de la partie, à envoyer à ton pote :</p>
+  <div class="code" id="lCode"></div>
+  <p id="lMsg" style="margin:16px 0"></p>
+  <button class="go" id="bStart" hidden>Lancer la partie</button>
+  <button id="bLeave">Quitter</button>
+</section>
+
+<style>
+.qtop{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.cat{font-weight:900;color:var(--acc)}
+.timer{height:12px;border-radius:6px;background:var(--line);overflow:hidden;margin-bottom:18px}.timer i{display:block;height:100%;background:var(--acc);width:100%}
+.q{font-size:clamp(24px,3.6vw,36px);font-weight:900;margin-bottom:22px}
+.ans{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(max-width:560px){.ans{grid-template-columns:minmax(0,1fr)}}
+.ans button{min-height:84px;border:0;color:#fff;font-size:19px;text-align:left;display:flex;gap:12px;align-items:center;box-shadow:0 5px 0 rgba(0,0,0,.22);transition:transform .1s,opacity .2s}
+.ans button:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.22)}
+.ans button i{font-style:normal;width:34px;height:34px;border-radius:10px;background:rgba(255,255,255,.25);display:grid;place-items:center;flex:none}
+.ans .c0{background:var(--a0)}.ans .c1{background:var(--a1)}.ans .c2{background:var(--a2)}.ans .c3{background:var(--a3)}
+.ans button.dim{opacity:.3}
+.ans button.pick{outline:5px solid var(--ink);outline-offset:2px}
+.ans button.right{opacity:1;outline:5px solid var(--a2);outline-offset:2px}
+.who{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.who span{background:rgba(255,255,255,.9);color:#1d1424;border-radius:999px;padding:1px 8px;font-size:13px}
+.status{margin-top:16px;font-weight:800;min-height:1.5em}
+</style>
+<section id="vQ" hidden>
+  <div class="qtop"><span class="cat" id="qCat"></span><span class="mut" id="qNum"></span></div>
+  <div class="timer"><i id="qBar"></i></div>
+  <h2 class="q" id="qText"></h2>
+  <div class="ans" id="qAns"></div>
+  <p class="status" id="qStat"></p>
+</section>
+
+<style>
+.podium{display:grid;gap:10px;margin:16px 0}
+.podium div{display:flex;justify-content:space-between;gap:10px;padding:14px 16px;border-radius:16px;background:var(--bg);font-size:20px;font-weight:900}
+.podium div:first-child{background:var(--a1);color:#1d1424;font-size:26px}
+.recap{display:grid;gap:6px;font-size:15px;margin:10px 0 16px}
+.recap div{border-bottom:2px solid var(--line);padding:6px 0}
+</style>
+<section id="vEnd" hidden>
+  <h2 style="font-size:clamp(28px,4vw,40px);font-weight:900" id="eTitle"></h2>
+  <div class="podium" id="ePod"></div>
+  <h3 style="font-size:18px;font-weight:900">Les bonnes réponses</h3>
+  <div class="recap" id="eRec"></div>
+  <button class="go" id="bAgain">Rejouer</button> <button id="bHome">Accueil</button>
+</section>
+</main>
+<aside class="side"><h2>Joueurs</h2><div class="pl" id="plist"><p class="mut" style="margin:0">Personne pour l'instant.</p></div></aside>
+</div>
+</div>
+
+<script src="peerjs.min.js"></script>
+<script src="peerroom.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const Q=[
+['Histoire','En quelle année a eu lieu la prise de la Bastille ?','1789',['1792','1776','1815']],
+['Histoire','Qui fut le premier président de la Ve République ?','Charles de Gaulle',['Georges Pompidou','René Coty','Vincent Auriol']],
+['Histoire','En quelle année le mur de Berlin est-il tombé ?','1989',['1991','1985','1961']],
+['Histoire','Sur quelle île Napoléon Ier est-il mort en exil ?','Sainte-Hélène',['L\'île d\'Elbe','La Corse','Malte']],
+['Histoire','En quelle année l\'homme a-t-il marché sur la Lune pour la première fois ?','1969',['1965','1972','1959']],
+['Histoire','Quelle bataille de 1815 marque la défaite finale de Napoléon ?','Waterloo',['Austerlitz','Iéna','Trafalgar']],
+['Histoire','Qui est la première femme à avoir reçu un prix Nobel ?','Marie Curie',['Simone Veil','Rosalind Franklin','Irène Joliot-Curie']],
+['Histoire','En quelle année la Tunisie est-elle devenue indépendante ?','1956',['1962','1945','1971']],
+['Histoire','Quel pharaon a été découvert dans une tombe presque intacte en 1922 ?','Toutânkhamon',['Ramsès II','Khéops','Akhenaton']],
+['Histoire','Quelle cité romaine a été ensevelie par le Vésuve en 79 ?','Pompéi',['Carthage','Troie','Sparte']],
+['Histoire','En quelle année a commencé la Première Guerre mondiale ?','1914',['1918','1912','1939']],
+['Histoire','Quel navigateur a atteint l\'Amérique en 1492 ?','Christophe Colomb',['Vasco de Gama','Magellan','Amerigo Vespucci']],
+['Histoire','Quelle reine d\'Égypte fut l\'alliée de Jules César puis de Marc Antoine ?','Cléopâtre',['Néfertiti','Hatchepsout','Néfertari']],
+['Géographie','Quelle est la capitale de l\'Australie ?','Canberra',['Sydney','Melbourne','Perth']],
+['Géographie','Quel est le plus long fleuve de France ?','La Loire',['La Seine','Le Rhône','La Garonne']],
+['Géographie','Quelle est la capitale du Canada ?','Ottawa',['Toronto','Montréal','Vancouver']],
+['Géographie','Quelle est la plus haute montagne du monde ?','L\'Everest',['Le K2','Le mont Blanc','Le Kilimandjaro']],
+['Géographie','Quel est le plus grand désert chaud du monde ?','Le Sahara',['Le Gobi','Le Kalahari','L\'Atacama']],
+['Géographie','Dans quel pays se trouve le Machu Picchu ?','Pérou',['Bolivie','Chili','Mexique']],
+['Géographie','Quel est le plus grand océan ?','Le Pacifique',['L\'Atlantique','L\'océan Indien','L\'Arctique']],
+['Géographie','Quel détroit sépare l\'Espagne du Maroc ?','Gibraltar',['Le Bosphore','Messine','Ormuz']],
+['Géographie','Quelle est la capitale du Brésil ?','Brasília',['Rio de Janeiro','São Paulo','Salvador']],
+['Géographie','Quel est le plus grand pays du monde par la superficie ?','La Russie',['Le Canada','La Chine','Les États-Unis']],
+['Géographie','Quelle ville surnomme-t-on « la Ville éternelle » ?','Rome',['Athènes','Jérusalem','Istanbul']],
+['Géographie','Combien de pays ont une frontière terrestre avec la France métropolitaine ?','8',['6','7','9']],
+['Géographie','Dans quel pays se trouve Marrakech ?','Le Maroc',['L\'Algérie','La Tunisie','L\'Égypte']],
+['Géographie','Quel fleuve traverse Le Caire ?','Le Nil',['Le Tigre','L\'Euphrate','Le Niger']],
+['Sciences','Quel est le symbole chimique de l\'or ?','Au',['Or','Ag','Go']],
+['Sciences','Quelle est la planète la plus proche du Soleil ?','Mercure',['Vénus','Mars','La Terre']],
+['Sciences','Combien d\'os compte le squelette d\'un adulte ?','206',['186','226','312']],
+['Sciences','Quel gaz est le plus abondant dans l\'air ?','L\'azote',['L\'oxygène','Le dioxyde de carbone','L\'argon']],
+['Sciences','Quelle est environ la vitesse de la lumière ?','300 000 km/s',['30 000 km/s','3 000 km/s','3 millions de km/s']],
+['Sciences','Qui a formulé la théorie de la relativité ?','Albert Einstein',['Isaac Newton','Niels Bohr','Stephen Hawking']],
+['Sciences','Quelle est la plus grande planète du système solaire ?','Jupiter',['Saturne','Neptune','Uranus']],
+['Sciences','Quel organe produit l\'insuline ?','Le pancréas',['Le foie','Les reins','L\'estomac']],
+['Sciences','Combien de chromosomes possède une cellule humaine (hors cellules sexuelles) ?','46',['23','44','48']],
+['Sciences','Qui a découvert la pénicilline ?','Alexander Fleming',['Louis Pasteur','Robert Koch','Edward Jenner']],
+['Sciences','Quelle planète est surnommée la planète rouge ?','Mars',['Vénus','Jupiter','Mercure']],
+['Sciences','Quel est le plus grand animal du monde ?','La baleine bleue',['L\'éléphant d\'Afrique','Le cachalot','Le requin-baleine']],
+['Sciences','Quel est l\'os le plus long du corps humain ?','Le fémur',['Le tibia','L\'humérus','Le radius']],
+['Sciences','Quel est le plus grand organe du corps humain ?','La peau',['Le foie','Les poumons','L\'intestin grêle']],
+['Sciences','Combien de côtés a un hexagone ?','6',['5','7','8']],
+['Arts','Qui a peint La Joconde ?','Léonard de Vinci',['Michel-Ange','Raphaël','Botticelli']],
+['Arts','Qui a écrit Les Misérables ?','Victor Hugo',['Émile Zola','Honoré de Balzac','Gustave Flaubert']],
+['Arts','Qui a écrit Le Petit Prince ?','Antoine de Saint-Exupéry',['Jules Verne','Albert Camus','Marcel Pagnol']],
+['Arts','Qui a composé l\'opéra La Flûte enchantée ?','Mozart',['Beethoven','Bach','Verdi']],
+['Arts','Qui a écrit Roméo et Juliette ?','William Shakespeare',['Molière','Jean Racine','Goethe']],
+['Arts','Qui a peint La Nuit étoilée ?','Vincent van Gogh',['Claude Monet','Pablo Picasso','Paul Gauguin']],
+['Arts','Qui a écrit L\'Étranger ?','Albert Camus',['Jean-Paul Sartre','André Gide','Marcel Proust']],
+['Arts','Qui a écrit Le Tartuffe ?','Molière',['Jean Racine','Pierre Corneille','Marivaux']],
+['Arts','À quel mouvement de peinture appartient Claude Monet ?','L\'impressionnisme',['Le cubisme','Le surréalisme','Le fauvisme']],
+['Arts','Qui a sculpté Le Penseur ?','Auguste Rodin',['Camille Claudel','Michel-Ange','Alberto Giacometti']],
+['Arts','Qui a écrit Vingt mille lieues sous les mers ?','Jules Verne',['Alexandre Dumas','H. G. Wells','Victor Hugo']],
+['Arts','Dans quel musée parisien est exposée La Joconde ?','Le Louvre',['Le musée d\'Orsay','Le Centre Pompidou','Le Grand Palais']],
+['Sport','Combien de joueurs par équipe sur un terrain de football ?','11',['10','12','9']],
+['Sport','Tous les combien d\'années ont lieu les Jeux olympiques d\'été ?','4 ans',['2 ans','3 ans','5 ans']],
+['Sport','Quelle ville a accueilli les Jeux olympiques d\'été de 2024 ?','Paris',['Los Angeles','Tokyo','Londres']],
+['Sport','Combien de points vaut un essai au rugby à XV ?','5',['3','4','7']],
+['Sport','Quel tournoi du Grand Chelem se joue sur terre battue ?','Roland-Garros',['Wimbledon','L\'US Open','L\'Open d\'Australie']],
+['Sport','Quel pays a remporté la Coupe du monde de football 2018 ?','La France',['La Croatie','Le Brésil','L\'Allemagne']],
+['Sport','Combien de joueurs par équipe sur un terrain de volley-ball ?','6',['5','7','9']],
+['Sport','Combien de minutes de jeu dure un match de NBA ?','48',['40','60','90']],
+['Cinéma et pop','Qui a réalisé Le Voyage de Chihiro ?','Hayao Miyazaki',['Isao Takahata','Makoto Shinkai','Mamoru Hosoda']],
+['Cinéma et pop','Dans quelle ville remet-on la Palme d\'or ?','Cannes',['Venise','Berlin','Deauville']],
+['Cinéma et pop','Quel est le premier long-métrage d\'animation des studios Disney (1937) ?','Blanche-Neige et les Sept Nains',['Pinocchio','Bambi','Cendrillon']],
+['Cinéma et pop','Quel groupe réunissait John Lennon et Paul McCartney ?','The Beatles',['The Rolling Stones','Queen','The Who']],
+['Cinéma et pop','Qui a créé le manga One Piece ?','Eiichiro Oda',['Akira Toriyama','Masashi Kishimoto','Naoko Takeuchi']],
+['Cinéma et pop','Comment s\'appellent les récompenses du cinéma français ?','Les César',['Les Oscars','Les Golden Globes','Les Molières']],
+['Divers','Quelle est la monnaie du Japon ?','Le yen',['Le won','Le yuan','Le ringgit']],
+['Divers','Quelle est la monnaie du Royaume-Uni ?','La livre sterling',['L\'euro','Le dollar','Le franc']],
+['Divers','En quelle année les pièces et billets en euros sont-ils arrivés ?','2002',['1999','2000','1995']],
+['Divers','Combien de minutes y a-t-il dans une journée ?','1 440',['1 240','1 640','3 600']],
+['Divers','Quelle est la langue officielle du Brésil ?','Le portugais',['L\'espagnol','Le brésilien','L\'italien']],
+['Divers','Combien de cases compte un échiquier ?','64',['81','49','100']],
+['Divers','Que veut dire ONU ?','Organisation des Nations unies',['Office national de l\'urbanisme','Organisation nordique unifiée','Ordre des nations universelles']],
+['Divers','Quelle couleur obtient-on en mélangeant du bleu et du jaune ?','Le vert',['Le violet','L\'orange','Le marron']],
+['Divers','Combien de lettres compte l\'alphabet français ?','26',['24','27','28']],
+];
+const NQ=10,TIME=20,REVEAL=3500,LET=['A','B','C','D'];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function rng(seed){let a=seed>>>0;return()=>{a=a+0x6D2B79F5>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
+function build(seed){const r=rng(seed),ids=Q.map((_,i)=>i);for(let i=ids.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[ids[i],ids[j]]=[ids[j],ids[i]]}
+  return ids.slice(0,NQ).map(i=>{const [c,q,ok,bad]=Q[i],ch=[ok,...bad];for(let k=3;k>0;k--){const j=Math.floor(r()*(k+1));[ch[k],ch[j]]=[ch[j],ch[k]]}return {c,q,ch,ok:ch.indexOf(ok)}})}
+
+let room=null,me={},S={view:'home',code:'',host:false,epoch:0,seed:0,qs:[],i:0,ans:null,t0:0,score:0,rev:0,picks:[],solo:false};
+try{$('nick').value=localStorage.getItem('quiz-nick')||''}catch(e){}
+const nick=()=>($('nick').value.trim()||'Joueur').slice(0,16);
+function pres(p){Object.assign(me,p);if(room)room.presence(p).catch(()=>{})}
+function players(){
+  if(!room||S.solo)return [{n:nick(),sc:S.score,q:S.i,a:S.ans,isMe:true,h:S.host}];
+  return room.peers().filter(p=>p.presence&&p.presence.g===S.code&&p.kind==='viewer').map(p=>({n:String(p.presence.n||'Joueur').slice(0,16),sc:+p.presence.sc||0,q:p.presence.q,a:p.presence.a,isMe:p.sameTab,h:p.presence.h===1,ep:+p.presence.ep||0,seed:+p.presence.seed||0,peer:p.peer}))}
+function host(){return players().find(p=>p.h)}
+function view(v){S.view=v;$('vHome').hidden=v!=='home';$('vLobby').hidden=v!=='lobby';$('vQ').hidden=v!=='q';$('vEnd').hidden=v!=='end';renderSide()}
+function renderSide(){
+  const ps=players().sort((a,b)=>b.sc-a.sc);
+  if(S.view==='home'&&!S.code){$('plist').innerHTML='<p class="mut" style="margin:0">Crée ou rejoins une partie pour voir les joueurs.</p>';return}
+  $('plist').innerHTML=ps.map((p,i)=>{let st='';
+    if(S.view==='lobby')st=p.h?'hôte':'prêt';
+    else if(S.view==='q'||S.view==='end'){const done=(p.q>S.i)||(p.q===S.i&&p.a!==null&&p.a!==undefined);st=S.view==='end'?'':done?'a répondu':'réfléchit…'}
+    return '<div class="pr'+(p.isMe?' me':'')+'"><span class="rk">'+(i+1)+'</span><div><b>'+esc(p.n)+(p.isMe?' (toi)':'')+'</b><small>'+st+'</small></div><span>'+p.sc+'</span></div>'}).join('')||'<p class="mut" style="margin:0">En attente de joueurs…</p>'}
+/* ---------- accueil ---------- */
+function saveNick(){try{localStorage.setItem('quiz-nick',nick())}catch(e){}}
+function newCode(){const L='ABCDEFGHJKLMNPQRSTUVWXYZ';return Array.from({length:4},()=>L[Math.floor(Math.random()*L.length)]).join('')}
+function lost(){$('net').textContent='Déconnecté';if(!S.host)$('qStat')&&($('qStat').textContent='L\'hôte a quitté la partie.')}
+function connect(code,isHost,tries){
+  $('homeMsg').textContent=isHost?'Création de la partie…':'Connexion à la partie '+code+'…';$('net').textContent='Connexion…';
+  if(typeof Peer==='undefined'){$('homeMsg').textContent='Impossible de charger le module réseau. Vérifie ta connexion internet.';return}
+  makeRoom(code,isHost,r=>{room=r;S.code=code;S.host=isHost;S.solo=false;S.epoch=0;S.score=0;$('net').textContent='En ligne';$('homeMsg').textContent='';
+    r.onPeers(()=>renderSide());pres({g:code,n:nick(),h:isHost?1:0,ep:0,seed:0,q:-1,a:null,sc:0});lobby()},
+  why=>{if(why==='taken'&&isHost&&tries<5)return connect(newCode(),true,tries+1);
+    $('net').textContent='Hors ligne';$('homeMsg').textContent=why==='nogame'?'Aucune partie trouvée avec le code '+code+'. Vérifie le code, et que ton pote a bien créé la partie.':'Connexion impossible. Vérifie ta connexion internet et réessaie.'},lost)}
+$('bCreate').onclick=()=>{saveNick();connect(newCode(),true,0)};
+$('bJoin').onclick=()=>{saveNick();const c=$('joinCode').value.trim().toUpperCase();if(!/^[A-Z]{4}$/.test(c)){$('homeMsg').textContent='Le code fait 4 lettres.';return}connect(c,false,0)};
+$('bSolo').onclick=()=>{saveNick();if(room){room.leave();room=null}S.solo=true;S.host=true;S.code='SOLO';startGame(1,Math.floor(Math.random()*1e9))};
+function lobby(){view('lobby');$('lCode').textContent=S.code;$('bStart').hidden=!S.host;lobbyMsg()}
+function lobbyMsg(){const n=players().length;$('lMsg').textContent=S.host?(n>1?n+' joueurs dans la partie. Lance quand tout le monde est là !':'Envoie le code à ton pote. Dès qu\'il rejoint, il apparaît à droite.'):(host()?'Tu es dans la partie. Attends que l\'hôte lance.':'Personne n\'a encore créé cette partie avec ce code… Vérifie le code avec ton pote.')}
+$('bStart').onclick=()=>{const seed=Math.floor(Math.random()*1e9);startGame(S.epoch+1,seed)};
+$('bLeave').onclick=$('bHome').onclick=()=>{S.code='';S.solo=false;if(room){room.leave();room=null}$('net').textContent='Prêt';view('home')};
+$('bAgain').onclick=()=>{if(S.solo){startGame(S.epoch+1,Math.floor(Math.random()*1e9));return}
+  if(S.host)startGame(S.epoch+1,Math.floor(Math.random()*1e9));else{$('eTitle').textContent='En attente de l\'hôte…';}};
+/* ---------- partie ---------- */
+function startGame(ep,seed){S.epoch=ep;S.seed=seed;S.qs=build(seed);S.score=0;S.picks=[];
+  if(S.host&&!S.solo)pres({ep,seed,sc:0});else pres({ep,sc:0});
+  ask(0)}
+function ask(i){S.i=i;S.ans=null;S.t0=Date.now();S.rev=0;pres({q:i,a:null,sc:S.score});view('q');
+  const q=S.qs[i];$('qCat').textContent=q.c;$('qNum').textContent='Question '+(i+1)+' / '+NQ;$('qText').textContent=q.q;
+  $('qAns').innerHTML=q.ch.map((c,k)=>'<button class="c'+k+'" data-k="'+k+'"><i>'+LET[k]+'</i><span>'+esc(c)+'</span><span class="who" id="w'+k+'"></span></button>').join('');
+  $('qStat').textContent='';}
+$('qAns').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||S.ans!==null||S.rev)return;answer(+b.dataset.k)});
+document.addEventListener('keydown',e=>{if(S.view!=='q'||S.ans!==null||S.rev)return;const k='abcd'.indexOf(e.key.toLowerCase());if(k>=0)answer(k)});
+function answer(k){const q=S.qs[S.i],el=(Date.now()-S.t0)/1000;S.ans=k;
+  let pts=0;if(k===q.ok)pts=100+Math.round(50*Math.max(0,1-el/TIME));S.score+=pts;S.picks[S.i]={k,pts};
+  pres({q:S.i,a:k,sc:S.score});
+  for(const b of $('qAns').children){if(+b.dataset.k===k)b.classList.add('pick');else b.classList.add('dim')}
+  $('qStat').textContent=k===-1?'Temps écoulé !':'Réponse enregistrée. On attend les autres…';renderSide()}
+function allDone(){return players().every(p=>p.isMe?S.ans!==null:(p.q>S.i||(p.q===S.i&&p.a!==null&&p.a!==undefined))||(p.ep||0)!==S.epoch)}
+function reveal(){S.rev=Date.now();const q=S.qs[S.i];
+  for(const b of $('qAns').children){const k=+b.dataset.k;b.classList.toggle('dim',k!==q.ok);if(k===q.ok)b.classList.add('right')}
+  const ps=players();for(let k=0;k<4;k++){const w=$('w'+k);if(w)w.innerHTML=ps.filter(p=>(p.isMe?S.ans:p.a)===k&&(p.isMe||p.q===S.i)).map(p=>'<span>'+esc(p.n)+'</span>').join('')}
+  const p=S.picks[S.i];$('qStat').textContent=S.ans===q.ok?'Bonne réponse ! +'+p.pts+' points':'Raté… la bonne réponse était : '+q.ch[q.ok];}
+function finish(){view('end');pres({q:NQ,a:null,sc:S.score});renderEnd()}
+function renderEnd(){const ps=players().sort((a,b)=>b.sc-a.sc);const top=ps[0];
+  $('eTitle').textContent=ps.length<2?'Partie terminée : '+S.score+' points':(top.isMe?'Tu as gagné !':top.n+' gagne la partie');
+  $('ePod').innerHTML=ps.map((p,i)=>'<div><span>'+(i+1)+'. '+esc(p.n)+(p.isMe?' (toi)':'')+(p.q<NQ&&!p.isMe&&!S.solo?' · en cours':'')+'</span><span>'+p.sc+' pts</span></div>').join('');
+  $('eRec').innerHTML=S.qs.map((q,i)=>{const p=S.picks[i]||{k:-1};return '<div>'+(p.k===q.ok?'✓ ':'✗ ')+esc(q.q)+' <b>'+esc(q.ch[q.ok])+'</b></div>'}).join('');
+  $('bAgain').textContent=S.solo||S.host?'Rejouer':'Rejouer (l\'hôte doit relancer)';}
+/* ---------- boucle ---------- */
+function loop(){
+  if(S.view==='q'){
+    const el=(Date.now()-S.t0)/1000;
+    if(!S.rev){$('qBar').style.width=Math.max(0,100-el/TIME*100)+'%';
+      if(el>=TIME&&S.ans===null){S.picks[S.i]={k:-1,pts:0};S.ans=-1;pres({q:S.i,a:-1,sc:S.score});$('qStat').textContent='Temps écoulé !';for(const b of $('qAns').children)b.classList.add('dim')}
+      if(S.ans!==null&&(allDone()||el>=TIME+3))reveal()}
+    else if(Date.now()-S.rev>REVEAL){if(S.i+1<NQ)ask(S.i+1);else finish()}
+  }
+  if(!S.solo&&S.code&&!S.host&&(S.view==='lobby'||S.view==='end')){const h=host();if(h&&h.ep>S.epoch&&h.seed)startGame(h.ep,h.seed)}
+  if(S.view==='lobby')lobbyMsg();
+  if(S.view==='end'&&!S.solo)renderEnd();
+}
+setInterval(loop,150);
+/* ---------- connexion ---------- */
+view('home');
+}
+</script>
+</body>
+</html>

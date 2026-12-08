@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conseillère bancaire</title>
+<meta name="description" content="Un jeu en français où l'on joue une conseillère bancaire qui accorde ou refuse des crédits. Chaque client présente un dossier (salaire, contrat, crédits en cours, apport, projet) ; on lit la mensualité, le taux d'endettement et le reste à vivre, on peut vérifier les fiches de paie pour démasquer les menteurs, puis on découvre des années plus tard qui a remboursé et combien la banque a gagné ou perdu. Style bureau d'agence bancaire avec dossiers papier.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: un jeu de bureau à la « Papers, Please », calme mais où chaque tampon compte
+   IDEA: le bureau d'une conseillère d'agence : le client en face, son dossier papier, la calculette
+   PICTURE: le client et son dossier ouvert, avec les deux tampons Accepter / Refuser
+   COLOUR and TYPE: papier blanc, encre graphite, bordeaux de la banque, vert accord, rouge refus ; Libre Franklin
+   LAYOUT: barre de journée, client + dossier | calculette et décision ; empilé sur mobile */
+:root{color-scheme:light dark;--bg:light-dark(#efece7,#141314);--ink:light-dark(#1b1a1a,#efecea);--mut:light-dark(#63605d,#aaa6a3);--card:light-dark(#fff,#1e1d1e);--line:light-dark(#dcd7d0,#363436);--brand:#7d1a32;--ok:light-dark(#17804a,#55d08e);--no:light-dark(#c3202f,#ff6c76);--warn:light-dark(#a86400,#ffb547)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;line-height:1.1;text-wrap:balance}
+button{font:inherit;font-weight:700;cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 14px}
+button:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+button:disabled{opacity:.4;cursor:not-allowed}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.bar{background:var(--brand);color:#fff;padding:16px max(4vw,12px)}
+.bar>div{max-width:1180px;margin:auto;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:end}
+.bar h1{font-size:clamp(26px,4vw,38px);font-weight:900}
+.bar p{margin:4px 0 0;opacity:.85;max-width:60ch}
+.kpi{display:flex;gap:18px;flex-wrap:wrap}
+.kpi div small{display:block;opacity:.8;font-size:13px}.kpi b{font-size:22px}
+</style>
+<div class="bar"><div>
+  <div><h1>Conseillère bancaire</h1><p>Des clients te demandent un crédit. Accepte les bons dossiers, refuse les risqués. Dans quelques années, tu sauras qui a remboursé.</p></div>
+  <div class="kpi"><div><small>Journée</small><b class="num" id="kDay"></b></div><div><small>Dossier</small><b class="num" id="kFile"></b></div><div><small>Vérifications restantes</small><b class="num" id="kChk"></b></div></div>
+</div></div>
+
+<style>
+main{max-width:1180px;margin:auto;padding:18px max(4vw,12px) 48px}
+.desk{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:880px){.desk{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.who{display:flex;gap:14px;align-items:center;margin-bottom:12px}
+.who svg{width:84px;height:84px;flex:none;border-radius:50%;background:light-dark(#efe6dc,#2c2a2b)}
+.who h2{font-size:24px;font-weight:900}.who p{margin:2px 0 0;color:var(--mut)}
+.quote{font-style:italic;border-left:4px solid var(--brand);padding:2px 0 2px 12px;margin:0 0 12px}
+.ds{width:100%;border-collapse:collapse;font-size:15px}
+.ds td{padding:8px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.ds td:first-child{color:var(--mut);width:48%;padding-right:10px}
+.ds td:last-child{font-weight:700;font-variant-numeric:tabular-nums}
+.liar{color:var(--no)}.truth{color:var(--ok)}
+.chk{margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.chk span{font-size:14px;color:var(--mut)}
+</style>
+<main>
+<div class="desk">
+  <section class="card" aria-label="Dossier du client">
+    <div class="who"><div id="face"></div><div><h2 id="cName"></h2><p id="cJob"></p></div></div>
+    <p class="quote" id="cQuote"></p>
+    <table class="ds"><tbody id="ds"></tbody></table>
+    <div class="chk"><button id="verify">Vérifier les fiches de paie</button><span id="vTxt">3 vérifications par journée : garde-les pour les dossiers louches.</span></div>
+  </section>
+
+<style>
+.calc h2{font-size:20px;font-weight:800;margin-bottom:10px}
+.big{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.big div{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.big small{display:block;color:var(--mut);font-size:13px}
+.big b{font-size:clamp(20px,3vw,26px)}
+.gauge{margin:14px 0 4px;height:14px;border-radius:7px;background:var(--line);position:relative;overflow:hidden}
+.gauge i{position:absolute;left:0;top:0;bottom:0;border-radius:7px}
+.gauge s{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink);left:58.33%}
+.gl{display:flex;justify-content:space-between;font-size:13px;color:var(--mut)}
+.rule{font-size:14px;color:var(--mut);margin:10px 0 0}
+.stamps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px}
+.stamps button{min-height:64px;font-size:19px;font-weight:900;letter-spacing:.03em;border-width:3px}
+.acc{color:var(--ok);border-color:var(--ok)}.acc:hover{background:var(--ok);color:#fff}
+.ref{color:var(--no);border-color:var(--no)}.ref:hover{background:var(--no);color:#fff}
+</style>
+  <section class="card calc" aria-label="Calculette et décision">
+    <h2>Ta calculette</h2>
+    <div class="big">
+      <div><small>Mensualité du nouveau crédit</small><b class="num" id="mMens"></b></div>
+      <div><small>Coût total des intérêts</small><b class="num" id="mInt"></b></div>
+      <div><small>Taux d'endettement</small><b class="num" id="mEnd"></b></div>
+      <div><small>Reste à vivre par mois</small><b class="num" id="mRav"></b></div>
+    </div>
+    <div class="gauge"><i id="gBar"></i><s></s></div>
+    <div class="gl"><span>0 %</span><span>limite 35 %</span><span>60 %</span></div>
+    <p class="rule" id="mRule"></p>
+    <div class="stamps"><button class="acc" id="yes">ACCEPTER</button><button class="ref" id="no">REFUSER</button></div>
+  </section>
+</div>
+
+<style>
+.below{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:16px;align-items:start}
+@media(max-width:880px){.below{grid-template-columns:minmax(0,1fr)}}
+dl{margin:0;display:grid;gap:10px}dt{font-weight:800}dd{margin:2px 0 0;color:var(--mut);font-size:15px}
+.hist{display:grid;gap:6px;font-size:14px}.hist div{border-bottom:1px solid var(--line);padding:4px 0}
+</style>
+<div class="below">
+  <section class="card"><h2 style="font-size:20px;margin-bottom:8px">Les mots de la banque</h2><dl>
+    <dt>Crédit et taux</dt><dd>La banque te prête de l'argent, tu le rends petit à petit avec des intérêts. Le taux, c'est le « loyer » de l'argent : 3,5 % par an sur ce qu'il te reste à rembourser.</dd>
+    <dt>Mensualité</dt><dd>Ce que le client paie chaque mois : un morceau du capital + les intérêts. Plus le crédit est long, plus la mensualité est petite… mais plus les intérêts coûtent cher au total.</dd>
+    <dt>Taux d'endettement</dt><dd>La part du salaire qui part dans les crédits : (crédits en cours + nouvelle mensualité) ÷ revenus. En France, les banques doivent en général rester sous 35 %.</dd>
+    <dt>Reste à vivre</dt><dd>Ce qu'il reste au client chaque mois une fois les crédits payés, pour manger, se loger, vivre. 35 % d'un gros salaire, ça laisse beaucoup ; 35 % d'un petit salaire, c'est serré.</dd>
+    <dt>Apport</dt><dd>L'argent que le client met lui-même dans son projet. Un bon apport prouve qu'il sait épargner, et la banque risque moins.</dd>
+    <dt>Contrat de travail</dt><dd>CDI ou fonctionnaire = revenus stables. CDD, intérim, freelance = revenus qui peuvent s'arrêter. Étudiant = pas de vrai revenu.</dd>
+    <dt>Défaut</dt><dd>Quand le client n'arrive plus à rembourser. La banque récupère une partie (garanties, revente du bien), mais perd le reste.</dd>
+  </dl></section>
+  <section class="card"><h2 style="font-size:20px;margin-bottom:8px">Tes décisions du jour</h2><div class="hist" id="hist"></div></section>
+</div>
+</main>
+
+<style>
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:16px;z-index:9}
+.box{background:var(--card);border-radius:16px;padding:22px;width:min(720px,100%);max-height:92vh;overflow:auto}
+.box h2{font-size:28px;font-weight:900}
+.tot{font-size:clamp(30px,5vw,44px);font-weight:900;margin:10px 0}
+.rv{display:grid;gap:8px;margin:12px 0 16px}
+.rv div{border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:15px}
+.rv b{display:block}
+.pos{color:var(--ok)}.neg{color:var(--no)}.zer{color:var(--mut)}
+.brand{background:var(--brand);border-color:var(--brand);color:#fff}
+</style>
+<div class="ov" id="ov" hidden><div class="box" id="box"></div></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const PER=8;
+const eur=x=>Math.round(x).toLocaleString('fr-FR')+' €';
+const eur2=x=>x.toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
+const pcf=x=>x.toLocaleString('fr-FR',{minimumFractionDigits:1,maximumFractionDigits:1})+' %';
+const R=a=>a[Math.floor(Math.random()*a.length)];
+const ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const FIRST=['Camille','Yanis','Inès','Lucas','Sofia','Mehdi','Chloé','Hugo','Amina','Théo','Lina','Karim','Jade','Malik','Léa','Nathan','Aya','Rayan','Manon','Ibrahim'];
+const LAST=['Moreau','Haddad','Lefèvre','Benali','Garnier','Traoré','Rousseau','Nguyen','Fontaine','Diallo','Mercier','Ait Ali','Chevalier','Lambert','Ferreira','Barbier'];
+const JOBS={cdi:['Infirmière en CDI','Ingénieur en CDI','Comptable en CDI','Vendeur en CDI','Développeuse en CDI','Chef de rayon en CDI'],fonc:['Professeure (fonctionnaire)','Policier (fonctionnaire)','Agent de mairie (fonctionnaire)'],cdd:['Assistante en CDD de 6 mois','Serveur en CDD','Technicien en intérim'],free:['Photographe freelance','Graphiste indépendante','Chauffeur VTC indépendant'],etu:['Étudiant, petits boulots','Sans emploi, en recherche']};
+const CTR={cdi:{n:'CDI',r:0},fonc:{n:'Fonctionnaire',r:-1},cdd:{n:'CDD / intérim',r:7},free:{n:'Indépendant',r:5},etu:{n:'Pas de revenu stable',r:16}};
+const PROJ=[
+ {n:'Acheter un appartement',a:[120000,340000],y:[20,25],imm:true,q:['On a trouvé l\'appart de nos rêves, il faut faire vite !','C\'est notre premier achat, on est un peu stressés.']},
+ {n:'Acheter un studio à louer',a:[70000,150000],y:[15,20],imm:true,q:['Les loyers vont payer le crédit, c\'est sûr.','Je veux préparer ma retraite.']},
+ {n:'Acheter une voiture',a:[8000,38000],y:[5,5],q:['Ma voiture m\'a lâché, j\'en ai besoin pour le travail.','J\'ai craqué pour un SUV tout neuf.']},
+ {n:'Faire des travaux',a:[10000,45000],y:[7,7],q:['La toiture fuit, c\'est urgent.','On refait toute la cuisine.']},
+ {n:'Financer un voyage autour du monde',a:[12000,25000],y:[5,5],q:['Une vie, un voyage !','Je rembourserai en rentrant, promis.']},
+];
+const RATE={5:5.2,7:4.6,15:3.3,20:3.45,25:3.6};
+const mens=(C,y,r)=>{const t=r/100/12,n=y*12;return C*t/(1-Math.pow(1+t,-n))};
+function newClient(){
+  const k=R(['cdi','cdi','cdi','fonc','cdd','free','etu']),p=R(PROJ),y=R(p.y.length>1?[p.y[0],p.y[1]]:[p.y[0]]);
+  let inc=k==='etu'?ri(500,1100):k==='cdd'?ri(1400,2300):ri(1700,6200);
+  if(p.imm&&k!=='etu')inc=Math.round(inc*(1+Math.random()*0.6));
+  inc=Math.round(inc/10)*10;
+  const cur=Math.random()<0.45?ri(3,14)*50:0;
+  let C=Math.round((p.a[0]+Math.random()*(p.a[1]-p.a[0]))/1000)*1000;
+  const ap=p.imm?Math.round(C*R([0,0,0.05,0.1,0.15,0.2])/1000)*1000:0;
+  const liar=Math.random()<0.22,decl=liar?Math.round(inc*(1.25+Math.random()*0.4)/10)*10:inc;
+  const r=RATE[y],m=mens(C,y,r),intr=m*y*12-C;
+  const name=R(FIRST)+' '+R(LAST),age=k==='etu'?ri(19,26):ri(24,58);
+  const face={sk:R(['#f3cfb3','#e0ac85','#c68a62','#8d5a3b']),hc:R(['#1b1210','#3b2416','#8a4b22','#d9a441','#9a9aa2']),h:ri(0,2),sh:R(['#7d1a32','#3a5a40','#4a4a5a','#c0782f'])};
+  /* probabilité de défaut, sur les vrais revenus */
+  const eT=(cur+m)/inc*100,rav=inc-cur-m;
+  let pd=3+CTR[k].r+Math.max(0,eT-33)*1.6+(rav<900?8:rav<1300?3:0)+(p.imm&&ap===0?3:0)+(p.n.includes('voyage')?4:0)+(liar?6:0);
+  pd=Math.max(1,Math.min(92,pd));
+  return {name,age,k,job:R(JOBS[k]),p,C,y,r,ap,cur,inc,decl,liar,m,intr,pd,face,checked:false,quote:R(p.q)};
+}
+function faceSVG(c){
+  const hair=c.h===0?'<path d="M22 48q0-34 28-34t28 34q-6-16-28-18q-22 2-28 18z" fill="'+c.hc+'"/>':c.h===1?'<path d="M20 52q-2-38 30-38t30 38l-6 22q2-30-24-36q-26 6-24 36z" fill="'+c.hc+'"/>':'<path d="M24 44q2-28 26-28t26 28h-52z" fill="'+c.hc+'"/>';
+  return '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M16 100q4-24 34-24t34 24z" fill="'+c.sh+'"/><circle cx="50" cy="50" r="26" fill="'+c.sk+'"/>'+hair+'<circle cx="41" cy="50" r="3.2" fill="#2a1a12"/><circle cx="59" cy="50" r="3.2" fill="#2a1a12"/><path d="M42 61q8 6 16 0" stroke="#3a2016" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg>'}
+
+let day=1,idx=0,checks=3,cl=null,dec=[],total=0;
+try{const s=JSON.parse(localStorage.getItem('banque-save')||'null');if(s){day=s.day;total=s.total}}catch(e){}
+const save=()=>{try{localStorage.setItem('banque-save',JSON.stringify({day,total}))}catch(e){}};
+function show(){
+  cl=newClient();const c=cl;
+  $('kDay').textContent=day;$('kFile').textContent=(idx+1)+' / '+PER;$('kChk').textContent=checks;
+  $('face').innerHTML=faceSVG(c.face);$('cName').textContent=c.name+', '+c.age+' ans';$('cJob').textContent=c.job;$('cQuote').textContent='« '+c.quote+' »';
+  renderDs();calc();
+  $('verify').disabled=checks<=0;$('vTxt').textContent=checks>0?checks+' vérification'+(checks>1?'s':'')+' restante'+(checks>1?'s':'')+' aujourd\'hui : garde-les pour les dossiers louches.':'Plus de vérifications aujourd\'hui.';
+}
+function renderDs(){
+  const c=cl;const inc=c.checked?c.inc:c.decl;
+  const incTxt=c.checked?(c.liar?'<span class="liar">'+eur(c.inc)+' (avait déclaré '+eur(c.decl)+' : revenus gonflés !)</span>':'<span class="truth">'+eur(c.inc)+' (vérifié, c\'est vrai)</span>'):eur(c.decl)+' (déclarés)';
+  const rows=[['Projet',esc(c.p.n)],['Montant demandé',eur(c.C)],['Apport personnel',c.p.imm?(c.ap?eur(c.ap):'Aucun'):'Sans objet'],['Durée',c.y+' ans'],['Taux proposé par la banque',pcf(c.r)+' par an'],['Contrat de travail',CTR[c.k].n],['Revenus nets par mois',incTxt],['Crédits déjà en cours',c.cur?eur(c.cur)+' par mois':'Aucun']];
+  $('ds').innerHTML=rows.map(r=>'<tr><td>'+r[0]+'</td><td>'+r[1]+'</td></tr>').join('');
+}
+function calc(){
+  const c=cl,inc=c.checked?c.inc:c.decl,e=(c.cur+c.m)/inc*100,rav=inc-c.cur-c.m;
+  $('mMens').textContent=eur2(c.m);$('mInt').textContent=eur(c.intr);
+  $('mEnd').textContent=pcf(e);$('mEnd').style.color=e>35?'var(--no)':e>30?'var(--warn)':'var(--ok)';
+  $('mRav').textContent=eur(rav);$('mRav').style.color=rav<900?'var(--no)':rav<1300?'var(--warn)':'var(--ok)';
+  const g=$('gBar');g.style.width=Math.min(100,e/60*100)+'%';g.style.background=e>35?'var(--no)':e>30?'var(--warn)':'var(--ok)';
+  $('mRule').textContent='Calcul : ('+(c.cur?eur(c.cur)+' + ':'')+eur2(c.m)+') ÷ '+eur(inc)+' = '+pcf(e)+'. '+(e>35?'Au-dessus de la limite des 35 % : accepter, c\'est enfreindre la règle (amende du régulateur).':'Sous la limite des 35 %.');
+}
+$('verify').onclick=()=>{if(checks<=0||cl.checked)return;checks--;cl.checked=true;renderDs();calc();$('kChk').textContent=checks;$('verify').disabled=true;$('vTxt').textContent=checks+' vérification'+(checks>1?'s':'')+' restante'+(checks>1?'s':'')+'.'};
+function decide(ok){
+  const c=cl,eD=(c.cur+c.m)/c.decl*100,over=ok&&(c.checked?(c.cur+c.m)/c.inc*100:eD)>35;
+  const def=Math.random()*100<c.pd;let res,txt;
+  if(!ok){res=0;txt=def?'Bien vu : ce client aurait fini en défaut de paiement.':'Ce client aurait remboursé. Il est parti chez une banque concurrente : '+eur(c.intr*0.3)+' de bénéfice manqué.'}
+  else if(def){res=-c.C*0.35;txt='Le client n\'a pas pu rembourser (défaut). Après avoir récupéré ce qui était possible, la banque perd 35 % du montant.'}
+  else{res=c.intr*0.3;txt='Le client a tout remboursé. La banque garde environ 30 % des intérêts comme bénéfice (le reste couvre ses propres coûts).'}
+  if(over){res-=1000;txt+=' Amende du régulateur : −1 000 € pour un dossier au-dessus de 35 % d\'endettement.'}
+  dec.push({c,ok,def,res,txt});
+  $('hist').innerHTML=dec.map(d=>'<div>'+esc(d.c.name)+' · '+esc(d.c.p.n)+' '+eur(d.c.C)+' → <b style="color:'+(d.ok?'var(--ok)':'var(--no)')+'">'+(d.ok?'accepté':'refusé')+'</b></div>').join('');
+  idx++;if(idx>=PER)review();else show();
+}
+$('yes').onclick=()=>decide(true);$('no').onclick=()=>decide(false);
+function review(){
+  const sum=dec.reduce((a,d)=>a+d.res,0);total+=sum;
+  const good=dec.filter(d=>(d.ok&&!d.def)||(!d.ok&&d.def)).length;
+  const title=sum>=8000?'Directrice d\'agence en vue':sum>=2000?'Conseillère confirmée':sum>=0?'Conseillère junior':'Convoquée par le directeur…';
+  $('box').innerHTML='<h2>Cinq ans plus tard…</h2><p style="margin:6px 0 0;color:var(--mut)">Voici ce que sont devenus les clients de ta journée '+day+'. '+good+' bonne'+(good>1?'s':'')+' décision'+(good>1?'s':'')+' sur '+PER+'.</p>'+
+  '<div class="tot '+(sum>0?'pos':sum<0?'neg':'zer')+'">'+(sum>0?'+':'')+eur(sum)+'</div><p style="margin:0"><b>'+title+'</b> · Total depuis le début : '+eur(total)+'</p>'+
+  '<div class="rv">'+dec.map(d=>'<div><b>'+esc(d.c.name)+' · '+esc(d.c.p.n)+' · '+(d.ok?'accepté':'refusé')+' · <span class="'+(d.res>0?'pos':d.res<0?'neg':'zer')+'">'+(d.res>0?'+':'')+eur(d.res)+'</span></b>'+esc(d.txt)+' <span style="color:var(--mut)">Risque de défaut de ce dossier : '+Math.round(d.c.pd)+' %'+(d.c.liar?', et ses revenus déclarés étaient gonflés.':'.')+'</span></div>').join('')+'</div>'+
+  '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="brand" id="nd">Journée suivante</button><button id="rz">Remettre à zéro</button></div>';
+  $('ov').hidden=false;day++;save();
+  $('nd').onclick=()=>{$('ov').hidden=true;start()};
+  $('rz').onclick=()=>{day=1;total=0;save();$('ov').hidden=true;start()};
+}
+function start(){idx=0;checks=3;dec=[];$('hist').innerHTML='<div style="color:var(--mut)">Aucun dossier traité pour l\'instant.</div>';show()}
+start();
+}
+</script>
+</body>
+</html>

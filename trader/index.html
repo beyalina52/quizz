@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trader d'un mois</title>
+<meta name="description" content="Un jeu de bourse en français : on part avec 10 000 euros et 25 jours pour faire fructifier son argent en achetant et vendant trois actions inventées (une boulangerie, une entreprise de puces, une entreprise d'énergie). Chaque jour une news fait bouger les cours, avec explication de pourquoi, frais de courtage, dividendes, rumeurs, et un bilan final comparé à la stratégie acheter et attendre. Style journal financier et écran de bourse.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: un jeu de bourse nerveux mais pédagogique, chaque mouvement expliqué
+   IDEA: la une d'un journal financier posée à côté de l'écran de cotations
+   PICTURE: la une du jour + les trois cartes de cotation avec leurs courbes
+   COLOUR and TYPE: blanc papier, encre noire, vert hausse, rouge baisse ; Libre Franklin
+   LAYOUT: barre de score, journal, cotations, journal de bord ; empilé sur mobile */
+:root{color-scheme:light dark;--bg:light-dark(#f2f2ef,#111213);--ink:light-dark(#141414,#efefec);--mut:light-dark(#62656b,#a6a9ae);--card:light-dark(#fff,#1b1c1e);--line:light-dark(#dadad5,#333538);--up:light-dark(#0f8a4a,#4fd08a);--dn:light-dark(#c8202e,#ff6b74);--acc:#141414}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark;--acc:#efefec}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;line-height:1.1;text-wrap:balance}
+button,input{font:inherit;font-size:16px;color:var(--ink)}
+button{cursor:pointer;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--card);padding:8px 12px;font-weight:600}
+button:focus-visible,input:focus-visible{outline:3px solid var(--up);outline-offset:1px}
+button:disabled{opacity:.4;cursor:not-allowed}
+.up{color:var(--up)}.dn{color:var(--dn)}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.app{max-width:1180px;margin:auto;padding:18px max(4vw,12px) 48px}
+.top{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap}
+.top h1{font-size:clamp(28px,4.5vw,42px);font-weight:900}
+.top p{margin:4px 0 0;color:var(--mut);max-width:62ch}
+.score{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:14px 0}
+.sc{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.sc small{display:block;color:var(--mut);font-size:13px}
+.sc b{font-size:clamp(17px,2.6vw,24px)}
+@media(max-width:560px){.score{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<div class="app">
+<div class="top"><div><h1>Trader d'un mois</h1><p>Tu as 10 000 € et 25 jours de bourse. Lis la news du jour, achète ou vends, puis passe au jour suivant. Chaque ordre coûte 0,5 % de frais.</p></div></div>
+<div class="score">
+  <div class="sc"><small>Jour</small><b class="num" id="sDay"></b></div>
+  <div class="sc"><small>Argent disponible</small><b class="num" id="sCash"></b></div>
+  <div class="sc"><small>Valeur totale</small><b class="num" id="sTot"></b></div>
+  <div class="sc"><small>Gain ou perte</small><b class="num" id="sPerf"></b></div>
+</div>
+
+<style>
+.news{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px 20px;align-items:center}
+.mast{grid-column:1/-1;display:flex;justify-content:space-between;border-bottom:3px double var(--ink);padding-bottom:6px;font-weight:900;font-size:20px;letter-spacing:.02em}
+.mast span:last-child{font-weight:400;font-size:14px;color:var(--mut);align-self:end}
+.news h2{font-size:clamp(22px,3.2vw,32px);font-weight:900}
+.news p{margin:6px 0 0;color:var(--mut)}
+.next{background:var(--acc);color:var(--bg);border-color:var(--acc);font-size:17px;padding:10px 20px}
+.why{grid-column:1/-1;border-left:4px solid var(--up);padding:4px 0 4px 12px;font-size:15px}
+.why.neg{border-color:var(--dn)}
+@media(max-width:600px){.news{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="news" aria-live="polite">
+  <div class="mast"><span>Le Petit Boursier</span><span id="nDate"></span></div>
+  <div><h2 id="nHead"></h2><p id="nSub"></p></div>
+  <button class="next" id="next">Jour suivant</button>
+  <div class="why" id="why" hidden></div>
+</section>
+
+<style>
+.stocks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:14px}
+@media(max-width:900px){.stocks{grid-template-columns:minmax(0,1fr)}}
+.st{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:10px}
+.sh{display:flex;justify-content:space-between;gap:8px;align-items:start;flex-wrap:wrap}
+.sh h3{font-size:19px;font-weight:800}.sh small{display:block;color:var(--mut);font-size:13px}
+.px{text-align:right;margin-left:auto}.px b{font-size:24px;display:block}.px span{font-size:13px;white-space:nowrap}
+.spark{height:90px;width:100%;display:block}
+.hold{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;font-size:13px;color:var(--mut)}
+.hold b{display:block;color:var(--ink);font-size:15px}
+.ord{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px}
+.ord input{width:100%;min-height:44px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:var(--bg);font-variant-numeric:tabular-nums}
+.buy{background:var(--up);border-color:var(--up);color:#fff}.sell{background:var(--dn);border-color:var(--dn);color:#fff}
+.qk{display:flex;gap:6px;flex-wrap:wrap}.qk button{min-height:36px;padding:4px 10px;font-size:14px}
+.cost{font-size:13px;color:var(--mut);min-height:1.4em}
+</style>
+<section class="stocks" id="stocks"></section>
+
+<style>
+.below{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:14px;margin-top:14px;align-items:start}
+@media(max-width:900px){.below{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.card h2{font-size:20px;font-weight:800;margin-bottom:8px}
+.log{max-height:260px;overflow:auto;font-size:14px;display:grid;gap:4px}
+.log div{border-bottom:1px solid var(--line);padding:4px 0}
+dl{margin:0;display:grid;gap:10px}dt{font-weight:800}dd{margin:2px 0 0;color:var(--mut);font-size:15px}
+</style>
+<div class="below">
+  <section class="card"><h2>Journal de bord</h2><div class="log" id="log"></div></section>
+  <section class="card"><h2>Les mots du trader</h2><dl>
+    <dt>Action et cours</dt><dd>Une action, c'est un petit morceau d'entreprise. Le cours, c'est son prix du moment : il monte quand plus de gens veulent acheter que vendre.</dd>
+    <dt>Frais de courtage</dt><dd>Ce que tu paies à chaque ordre, achat comme vente (ici 0,5 %, minimum 2 €). Acheter et vendre sans arrêt, c'est payer des frais sans arrêt.</dd>
+    <dt>Prix moyen payé (PRU)</dt><dd>Le prix moyen auquel tu as acheté tes actions, frais compris. Si tu as acheté 10 à 40 € puis 10 à 50 €, ton PRU est d'environ 45 €.</dd>
+    <dt>Plus-value latente</dt><dd>Ton gain « sur le papier » : (cours − PRU) × nombre d'actions. Il ne devient réel (réalisé) que quand tu vends.</dd>
+    <dt>Dividende</dt><dd>Une part des bénéfices que l'entreprise reverse à ses actionnaires. Le jour où il est versé, le cours baisse d'à peu près le même montant : tu ne t'enrichis pas magiquement.</dd>
+    <dt>Rumeur</dt><dd>Une info pas confirmée. Le cours bouge tout de suite, puis peut s'envoler… ou retomber si c'était faux.</dd>
+    <dt>Taux de la BCE</dt><dd>Le prix de l'argent emprunté en zone euro. Des taux plus hauts font souvent baisser la bourse, surtout les entreprises de technologie qui misent sur l'avenir.</dd>
+    <dt>Volatilité</dt><dd>À quel point un cours bouge fort. NovaPuce est très volatile (gros gains ou grosses pertes), la boulangerie beaucoup moins.</dd>
+  </dl></section>
+</div>
+</div>
+
+<style>
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:16px;z-index:9}
+.box{background:var(--card);border-radius:16px;padding:24px;width:min(560px,100%);max-height:92vh;overflow:auto}
+.box h2{font-size:30px;font-weight:900}
+.res{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0}
+.res div{border:1px solid var(--line);border-radius:10px;padding:10px}.res small{display:block;color:var(--mut);font-size:13px}.res b{font-size:20px}
+</style>
+<div class="ov" id="ov" hidden><div class="box" id="box"></div></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const DAYS=25,START=10000;
+const eur=x=>x.toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
+const pc=x=>(x>0?'+':'')+x.toLocaleString('fr-FR',{minimumFractionDigits:1,maximumFractionDigits:1})+' %';
+const cls=x=>x>0?'up':x<0?'dn':'';
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const gauss=()=>{let u=0;for(let i=0;i<6;i++)u+=Math.random();return (u-3)/1.2};
+const S=[
+ {id:'L',n:'Lumière Croissants',sec:'Boulangerie, entreprise calme',p0:42,vol:.009},
+ {id:'N',n:'NovaPuce',sec:'Puces électroniques, très volatile',p0:120,vol:.03},
+ {id:'E',n:'Énergie Pastel',sec:'Pétrole et gaz',p0:65,vol:.017},
+];
+/* e = effet total en %, par action ; why = explication */
+const NEWS=[
+ {h:'Lumière Croissants ouvre 200 boutiques en Asie',s:'Le groupe vise 50 millions de nouveaux clients.',e:{L:6},w:'Plus de boutiques = plus de ventes dans le futur. Les investisseurs paient plus cher pour une part de ces futurs bénéfices.'},
+ {h:'Le prix du beurre s\'envole',s:'+40 % en un mois chez les producteurs.',e:{L:-5},w:'Le beurre coûte plus cher, donc chaque croissant rapporte moins : les bénéfices baissent, le cours aussi.'},
+ {h:'Croissants rassis vendus comme frais : le scandale',s:'Une enquête révèle des pratiques douteuses.',e:{L:-8},w:'L\'image de marque est abîmée : les clients risquent de partir. La confiance, ça vaut de l\'argent.'},
+ {h:'Lumière Croissants : résultats meilleurs que prévu',s:'Bénéfice en hausse de 12 %.',e:{L:5},w:'Le marché attendait moins. Une bonne surprise fait monter le cours ; une mauvaise le fait baisser.'},
+ {h:'Lumière Croissants verse un dividende de 0,80 €',s:'Payé ce soir à chaque actionnaire.',div:{L:0.8},w:'Tu reçois 0,80 € par action détenue, mais le cours baisse d\'environ 0,80 € : l\'argent sort de l\'entreprise pour aller dans ta poche.'},
+ {h:'NovaPuce dévoile une puce d\'IA révolutionnaire',s:'Deux fois plus rapide que la concurrence.',e:{N:14},w:'Une avance technologique peut rapporter énormément. Pour une entreprise tech, c\'est l\'avenir qui compte, d\'où une forte hausse.'},
+ {h:'Bug géant : NovaPuce rappelle des millions de puces',s:'Le remplacement coûtera une fortune.',e:{N:-15},w:'Rappeler des produits coûte cher et fait fuir les clients. Les actions volatiles chutent fort.'},
+ {h:'Rumeur : un géant voudrait racheter NovaPuce',s:'Rien n\'est confirmé.',rum:{N:[18,-7]},w:''},
+ {h:'NovaPuce : ventes décevantes',s:'Le chiffre d\'affaires recule.',e:{N:-10},w:'Moins de ventes que prévu = moins de bénéfices futurs. Déception = baisse.'},
+ {h:'NovaPuce signe avec un grand constructeur auto',s:'Contrat sur 5 ans.',e:{N:8},w:'Un gros contrat long, c\'est des revenus assurés pendant des années.'},
+ {h:'Le prix du pétrole bondit',s:'Les pays producteurs réduisent leur production.',e:{E:7},w:'Énergie Pastel vend du pétrole : s\'il est plus cher, elle gagne plus.'},
+ {h:'Le prix du pétrole s\'effondre',s:'Trop d\'offre sur le marché mondial.',e:{E:-7},w:'Pétrole moins cher = Énergie Pastel gagne moins sur chaque baril.'},
+ {h:'Énergie Pastel découvre un gisement géant',s:'Des réserves pour 20 ans.',e:{E:9},w:'De nouvelles réserves = beaucoup de ventes futures.'},
+ {h:'Accident sur une plateforme d\'Énergie Pastel',s:'Production arrêtée plusieurs semaines.',e:{E:-10},w:'Production à l\'arrêt, réparations et amendes : les bénéfices fondent.'},
+ {h:'Énergie Pastel verse un dividende de 1,20 €',s:'Payé ce soir à chaque actionnaire.',div:{E:1.2},w:'Tu touches 1,20 € par action, et le cours baisse d\'à peu près autant.'},
+ {h:'La BCE remonte ses taux',s:'Emprunter coûte plus cher en zone euro.',e:{L:-1,N:-6,E:-2},w:'Quand l\'argent coûte plus cher, la bourse baisse, surtout la tech : sa valeur repose sur des bénéfices lointains.'},
+ {h:'La BCE baisse ses taux',s:'Le crédit devient moins cher.',e:{L:1,N:6,E:2},w:'Argent moins cher = plus d\'investissements et de consommation. La tech en profite le plus.'},
+ {h:'Panique mondiale sur les marchés',s:'Les investisseurs vendent tout.',e:{L:-3,N:-9,E:-6},w:'En cas de panique, tout baisse. Les entreprises calmes (boulangerie) baissent moins : on les appelle « défensives ».'},
+ {h:'La croissance repart en Europe',s:'Les entreprises embauchent.',e:{L:2,N:4,E:4},w:'Une économie qui va bien = plus de ventes pour tout le monde.'},
+ {h:'Journée calme à la Bourse',s:'Peu de nouvelles aujourd\'hui.',e:{},w:'Sans news, les cours bougent juste un peu au hasard. Pas besoin d\'agir tous les jours !'},
+];
+let st;
+function newGame(){
+  st={day:1,cash:START,fees:0,divs:0,dps:{L:0,N:0,E:0},px:{},hist:{},q:{},cost:{},news:null,pend:null,log:[],over:false};
+  for(const s of S){st.px[s.id]=s.p0;st.hist[s.id]=[s.p0];st.q[s.id]=0;st.cost[s.id]=0}
+  st.news=pickNews();applyNow();render();
+  addLog('Jour 1 : le marché ouvre. Tu as '+eur(START)+'.');
+}
+const used=[];
+function pickNews(){let n;do{n=NEWS[Math.floor(Math.random()*NEWS.length)]}while(used.slice(-5).includes(n));used.push(n);return n}
+/* la moitié de l'effet tout de suite, le reste demain */
+function applyNow(){
+  const n=st.news;st.pend={};
+  if(n.rum){const[k,v]=Object.entries(n.rum)[0];const tru=Math.random()<0.5;st.pend={k,tru,v:tru?v[0]:v[1],now:v[0]*0.35};move(k,st.pend.now);return}
+  if(n.div)return;
+  for(const[k,v]of Object.entries(n.e)){const now=v*0.4;move(k,now);st.pend[k]=v-now}
+}
+function move(k,p){st.px[k]=Math.max(1,Math.round(st.px[k]*(1+p/100)*100)/100)}
+function value(){return st.cash+S.reduce((a,s)=>a+st.q[s.id]*st.px[s.id],0)}
+const fee=x=>Math.max(2,Math.round(x*0.005*100)/100);
+function nextDay(){
+  if(st.over)return;
+  const n=st.news,ch={};for(const s of S)ch[s.id]=st.px[s.id];
+  let why=n.w,neg=false;
+  if(n.rum){const r=st.pend;move(r.k,r.tru?r.v-r.now:r.v-r.now*0.5);why=r.tru?'La rumeur était vraie : le rachat est confirmé et le prix proposé est élevé. Ceux qui ont cru la rumeur gagnent gros.':'La rumeur était fausse : démenti officiel. Le cours retombe plus bas qu\'avant, les acheteurs déçus revendent.';neg=!r.tru}
+  else if(n.div){for(const[k,v]of Object.entries(n.div)){const g=st.q[k]*v;if(g>0){st.cash+=g;st.divs+=g;addLog('Dividende reçu : '+eur(g)+' ('+st.q[k]+' actions × '+eur(v)+').')}st.dps[k]+=v;st.px[k]=Math.round((st.px[k]-v)*100)/100}}
+  else for(const[k,v]of Object.entries(st.pend)){const m=v*rnd(0.3,1.7);move(k,m);if(v<0)neg=true}
+  for(const s of S){move(s.id,gauss()*s.vol*100);st.hist[s.id].push(st.px[s.id])}
+  const mv=S.map(s=>{const d=(st.px[s.id]/ch[s.id]-1)*100;return s.n+' '+pc(d)}).join(', ');
+  $('why').hidden=false;$('why').className='why'+(neg?' neg':'');$('why').textContent='Hier : « '+n.h+' ». '+why+' Résultat : '+mv+'.';
+  st.day++;
+  if(st.day>DAYS){st.over=true;render();end();return}
+  st.news=pickNews();applyNow();render();
+}
+function trade(k,q,side){
+  q=Math.floor(q);if(!(q>0)||st.over)return;
+  const p=st.px[k],amt=q*p,f=fee(amt),s=S.find(x=>x.id===k);
+  if(side==='buy'){if(amt+f>st.cash+1e-9)return flash(k,'Pas assez d\'argent.');st.cash-=amt+f;st.cost[k]+=amt+f;st.q[k]+=q;addLog('Achat de '+q+' '+s.n+' à '+eur(p)+' (frais '+eur(f)+').')}
+  else{if(q>st.q[k])return flash(k,'Tu n\'as que '+st.q[k]+' actions.');const pru=st.cost[k]/st.q[k];const gain=amt-f-pru*q;st.cash+=amt-f;st.cost[k]-=pru*q;st.q[k]-=q;if(!st.q[k])st.cost[k]=0;addLog('Vente de '+q+' '+s.n+' à '+eur(p)+' (frais '+eur(f)+') : '+(gain>=0?'plus-value réalisée ':'moins-value réalisée ')+eur(gain)+'.')}
+  st.fees+=f;render();
+}
+function flash(k,t){const el=$('c'+k);if(el)el.textContent=t}
+function addLog(t){st.log.unshift('J'+Math.min(st.day,DAYS)+' · '+t);if($('log'))$('log').innerHTML=st.log.map(x=>'<div>'+x.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))+'</div>').join('')}
+function spark(h){
+  const mn=Math.min(...h),mx=Math.max(...h),W=300,H=90,pad=6,r=mx-mn||1;
+  const pts=h.map((v,i)=>[pad+(h.length<2?0:i*(W-2*pad)/(DAYS)),H-pad-(v-mn)/r*(H-2*pad)]);
+  const d=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join('');
+  const col=h[h.length-1]>=h[0]?'var(--up)':'var(--dn)';const last=pts[pts.length-1];
+  return '<svg class="spark" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" aria-hidden="true"><path d="'+d+'L'+last[0]+' '+H+'L'+pad+' '+H+'Z" fill="'+col+'" opacity=".12"/><path d="'+d+'" fill="none" stroke="'+col+'" stroke-width="2.2" vector-effect="non-scaling-stroke"/></svg>'}
+function render(){
+  const v=value(),perf=(v/START-1)*100;
+  $('sDay').textContent=Math.min(st.day,DAYS)+' / '+DAYS;$('sCash').textContent=eur(st.cash);$('sTot').textContent=eur(v);
+  $('sPerf').textContent=pc(perf);$('sPerf').className='num '+cls(perf);
+  $('nDate').textContent='Jour '+Math.min(st.day,DAYS);
+  $('nHead').textContent=st.over?'La séance est terminée':st.news.h;
+  $('nSub').textContent=st.over?'':st.news.s+(st.news.rum?' Le cours a déjà commencé à bouger.':st.news.div?' Pour toucher le dividende, il faut détenir l\'action ce soir.':Object.keys(st.news.e).length?' Le marché a déjà réagi en partie ce matin.':'');
+  $('next').textContent=st.day===DAYS?'Clôturer la partie':'Jour suivant';$('next').disabled=st.over;
+  $('stocks').innerHTML=S.map(s=>{
+    const h=st.hist[s.id],p=st.px[s.id],prev=h[h.length-1],d=(p/(h.length>1&&p===prev?h[h.length-2]:prev)-1)*100,tot=(p/s.p0-1)*100;
+    const q=st.q[s.id],pru=q?st.cost[s.id]/q:0,lat=q?(p-pru)*q:0;
+    return '<article class="st"><div class="sh"><div><h3>'+s.n+'</h3><small>'+s.sec+'</small></div><div class="px"><b class="num">'+eur(p)+'</b><span class="num '+cls(tot)+'">'+pc(tot)+' depuis le début</span></div></div>'+spark(h.concat(p===prev?[]:[p]))+
+    '<div class="hold"><div>Tu possèdes<b class="num">'+q+'</b></div><div>Prix moyen payé<b class="num">'+(q?eur(pru):'—')+'</b></div><div>Plus-value latente<b class="num '+cls(lat)+'">'+(q?eur(lat):'—')+'</b></div></div>'+
+    '<div class="ord"><input type="text" inputmode="numeric" id="q'+s.id+'" value="10" aria-label="Nombre d\'actions '+s.n+'"><button class="buy" data-k="'+s.id+'" data-a="buy">Acheter</button><button class="sell" data-k="'+s.id+'" data-a="sell">Vendre</button></div>'+
+    '<div class="qk"><button data-k="'+s.id+'" data-a="max">Max achetable</button><button data-k="'+s.id+'" data-a="all">Tout ce que j\'ai</button></div><div class="cost" id="c'+s.id+'"></div></article>'}).join('');
+  for(const s of S)upd(s.id);
+}
+function upd(k){const el=$('q'+k);if(!el)return;const q=Math.floor(+el.value.replace(/\s/g,''));const c=$('c'+k);
+  if(q>0){const a=q*st.px[k];c.textContent=q+' × '+eur(st.px[k])+' = '+eur(a)+' + frais '+eur(fee(a))}else c.textContent=''}
+$('stocks').addEventListener('input',e=>{if(e.target.id&&e.target.id[0]==='q')upd(e.target.id.slice(1))});
+$('stocks').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.k,el=$('q'+k);
+  if(b.dataset.a==='max'){let q=Math.floor(st.cash/st.px[k]);while(q>0&&q*st.px[k]+fee(q*st.px[k])>st.cash)q--;el.value=q;upd(k);return}
+  if(b.dataset.a==='all'){el.value=st.q[k];upd(k);return}
+  trade(k,+el.value.replace(/\s/g,''),b.dataset.a)});
+$('next').onclick=nextDay;
+function end(){
+  const v=value(),perf=(v/START-1)*100;
+  const bh=S.reduce((a,s)=>{const n=START/3*0.995/s.p0;return a+n*st.px[s.id]*0.995+n*st.dps[s.id]},0),bhp=(bh/START-1)*100;
+  const title=perf>=15?'Chef de salle des marchés':perf>=6?'Trader confirmée':perf>=0?'Trader junior':perf>=-8?'Stagiaire au desk':'Renvoyée du desk… rejoue !';
+  let best=perf;try{const b=localStorage.getItem('trader-best');if(b!==null&&+b>perf)best=+b;localStorage.setItem('trader-best',best)}catch(e){}
+  $('box').innerHTML='<h2>'+title+'</h2><p style="margin:6px 0 0;color:var(--mut)">Fin des 25 jours. Voici ton bilan.</p><div class="res">'+
+  '<div><small>Valeur finale</small><b class="num">'+eur(v)+'</b></div><div><small>Ta performance</small><b class="num '+cls(perf)+'">'+pc(perf)+'</b></div>'+
+  '<div><small>Si tu avais acheté les 3 au jour 1 et attendu</small><b class="num '+cls(bhp)+'">'+pc(bhp)+'</b></div><div><small>Frais payés</small><b class="num">'+eur(st.fees)+'</b></div>'+
+  '<div><small>Dividendes touchés</small><b class="num">'+eur(st.divs)+'</b></div><div><small>Ton record</small><b class="num">'+pc(best)+'</b></div></div>'+
+  '<p style="margin:0 0 16px">'+(perf>bhp?(perf>=0?'Tu as fait mieux que la stratégie « acheter et attendre ». Beau travail !':'Tu as perdu de l\'argent, mais moins que la stratégie « acheter et attendre » : le marché a mal tourné et tu as limité la casse.'):'La stratégie « acheter et attendre » a fait mieux que toi. C\'est souvent le cas, même pour les pros : les frais et les mauvais timings coûtent cher.')+'</p><button class="next" id="again">Rejouer</button>';
+  $('ov').hidden=false;$('again').onclick=()=>{$('ov').hidden=true;$('why').hidden=true;newGame()};
+}
+newGame();
+}
+</script>
+</body>
+</html>

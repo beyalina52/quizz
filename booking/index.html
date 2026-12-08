@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulateur de booking</title>
+<meta name="description" content="Un simulateur de booking d'opérations financières en français. On lit la fiche produit d'un produit fictif (obligation à taux fixe, obligation semestrielle, zéro-coupon, dépôt à terme, achat d'obligation avec coupon couru, swap de taux) puis on remplit un ticket de saisie avec les dates, les coupons et les montants ; le simulateur corrige chaque champ et donne une note sur 20. Style écran de back-office bancaire, avec un lexique pour débutant.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: un tuteur de back-office patient, qui part de zéro
+   IDEA: le ticket de saisie d'un système de booking bancaire, à côté de la fiche produit papier
+   PICTURE: la fiche produit + le ticket à remplir, côte à côte
+   COLOUR and TYPE: blanc, encre graphite, rouge vif pour l'action, vert/rouge pour la correction ; Figtree
+   LAYOUT: barre de choix des produits, puis fiche | ticket ; empilé sous 860px */
+:root{color-scheme:light dark;--bg:light-dark(#f4f4f2,#121314);--ink:light-dark(#18191b,#eeeeec);--mut:light-dark(#5d6066,#a9acb1);--card:light-dark(#fff,#1c1d20);--line:light-dark(#dcdcd8,#34363a);--acc:#c8102e;--ok:light-dark(#1d7a3e,#6fcf8f);--okb:light-dark(#e7f5ec,#173322);--nob:light-dark(#fbe9eb,#3a1a1f);--bar:#232528}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.1;margin:0;text-wrap:balance}
+button,select,input{font:inherit;font-size:16px;color:var(--ink)}
+button{cursor:pointer;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--card);padding:8px 14px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--bar);color:#f2f2f0;padding:22px max(5vw,16px) 18px}
+.top>div{max-width:1240px;margin:auto}
+.top h1{font-size:clamp(28px,4vw,40px);font-weight:800}
+.top p{margin:6px 0 14px;color:#c9cbcf;max-width:70ch}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chips button{background:#33363a;border-color:#4a4d52;color:#f2f2f0;font-size:15px}
+.chips button[aria-pressed=true]{background:var(--acc);border-color:var(--acc)}
+.chips small{opacity:.75;margin-left:6px}
+</style>
+<div class="top"><div>
+  <h1>Simulateur de booking</h1>
+  <p>Booker, c'est saisir une opération dans le système de la banque. Si tu te trompes d'une date ou d'un montant, le mauvais paiement part. Lis la fiche produit, remplis le ticket, puis clique sur « Corriger ».</p>
+  <div class="chips" id="chips"></div>
+</div></div>
+
+<style>
+main{max-width:1240px;margin:auto;padding:22px max(5vw,16px) 48px}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:24px;align-items:start}
+@media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px}
+.sheet h2{font-size:24px;margin:4px 0 2px}
+.lvl{font-size:13px;font-weight:600;color:var(--acc)}
+.fict{font-size:13px;color:var(--mut);margin:0 0 12px}
+.ts{width:100%;border-collapse:collapse;font-size:15px}
+.ts td{padding:7px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.ts td:first-child{color:var(--mut);width:44%;padding-right:10px}
+.ts td:last-child{font-weight:600;font-variant-numeric:tabular-nums}
+.what{margin-top:14px;font-size:15px;border-left:4px solid var(--acc);padding-left:12px}
+</style>
+<main>
+<div class="wrap">
+  <section class="card sheet" aria-label="Fiche produit">
+    <span class="lvl" id="lvl"></span>
+    <h2 id="pname"></h2>
+    <p class="fict">Produit inventé pour l'entraînement. Les jours fériés sont ignorés : seuls samedi et dimanche ne sont pas ouvrés.</p>
+    <table class="ts"><tbody id="sheet"></tbody></table>
+    <p class="what" id="what"></p>
+  </section>
+
+<style>
+.ticket{padding:0;overflow:hidden}
+.thead{background:var(--bar);color:#f2f2f0;padding:12px 20px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-weight:600}
+.thead span:last-child{font-variant-numeric:tabular-nums;color:#c9cbcf;font-weight:400}
+.fields{padding:8px 20px 4px}
+.f{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,230px);gap:6px 14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.f label{font-weight:600}.f label small{display:block;font-weight:400;color:var(--mut);font-size:13px}
+.f input,.f select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--bg);font-variant-numeric:tabular-nums}
+.f.ok{background:var(--okb)}.f.no{background:var(--nob)}
+.f.ok,.f.no{margin:0 -20px;padding-inline:20px}
+.fb{grid-column:1/-1;font-size:14px}
+.fb b{color:var(--ok)}.f.no .fb b{color:var(--acc)}
+@media(max-width:520px){.f{grid-template-columns:minmax(0,1fr)}}
+.act{display:flex;gap:8px;flex-wrap:wrap;padding:16px 20px 20px}
+.score{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;padding:0 20px 18px}
+.score strong{font-size:48px;line-height:1;font-variant-numeric:tabular-nums}
+.score span{color:var(--mut)}
+</style>
+  <section class="card ticket" aria-label="Ticket de booking">
+    <div class="thead"><span>Ticket de saisie</span><span id="tid"></span></div>
+    <div id="form">
+      <div class="fields" id="fields"></div>
+      <div class="score" id="score" hidden><strong id="note"></strong><span id="noteTxt"></span></div>
+      <div class="act">
+        <button type="button" class="pri" id="check">Corriger</button>
+        <button type="button" id="again">Nouveau produit</button>
+        <button type="button" id="reset">Effacer le ticket</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<style>
+.below{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:24px;margin-top:24px;align-items:start}
+@media(max-width:860px){.below{grid-template-columns:minmax(0,1fr)}}
+.lex dl{margin:10px 0 0;display:grid;gap:12px}
+.lex dt{font-weight:800}.lex dd{margin:2px 0 0;color:var(--mut)}
+.hist ol{margin:10px 0 0;padding-left:20px;font-variant-numeric:tabular-nums}
+.hist li{margin:4px 0}
+</style>
+<div class="below">
+  <section class="card lex"><h2 style="font-size:22px">Lexique, à partir de zéro</h2><dl>
+    <dt>Nominal</dt><dd>La somme de base du contrat, sur laquelle on calcule tout. Si tu prêtes 1 000 000 €, le nominal vaut 1 000 000 €.</dd>
+    <dt>Obligation</dt><dd>Un prêt découpé en titres. L'entreprise t'emprunte de l'argent, te paie des intérêts chaque année, puis te rend la somme à la fin.</dd>
+    <dt>Coupon</dt><dd>Les intérêts versés régulièrement. 3 % par an sur 1 000 000 € = 30 000 € par an. S'il est payé deux fois par an (semestriel), c'est 15 000 € tous les 6 mois.</dd>
+    <dt>Date de trade / date de règlement</dt><dd>Le trade, c'est le jour où on se met d'accord. Le règlement, c'est le jour où l'argent et les titres changent vraiment de main. « T+2 » = 2 jours ouvrés après le trade (on saute samedi et dimanche).</dd>
+    <dt>Échéance (maturité)</dt><dd>La date de fin, où on te rend le nominal.</dd>
+    <dt>Zéro-coupon</dt><dd>Une obligation sans intérêts en cours de route : tu l'achètes moins cher (par exemple 90 % du nominal) et on te rend 100 % à la fin. Ton gain, c'est la différence.</dd>
+    <dt>Convention de calcul (Act/360, 30/360)</dt><dd>La règle pour compter les jours. Act/360 : on compte les vrais jours du calendrier et on divise par 360. 30/360 : on fait comme si chaque mois avait 30 jours.</dd>
+    <dt>Coupon couru</dt><dd>Si tu achètes une obligation entre deux coupons, le vendeur a « gagné » une partie du prochain coupon. Tu le lui rembourses : c'est le coupon couru.</dd>
+    <dt>Prix pied de coupon</dt><dd>Le prix de l'obligation sans le coupon couru, en % du nominal. 101,40 % de 1 000 000 € = 1 014 000 €.</dd>
+    <dt>Swap de taux</dt><dd>Deux banques s'échangent des intérêts sur un même nominal, sans s'échanger le nominal. L'une paie un taux fixe, l'autre un taux variable.</dd>
+    <dt>Euribor 3M et spread</dt><dd>L'Euribor 3 mois est le taux auquel les banques se prêtent entre elles sur 3 mois : il change à chaque période. Le spread, c'est un petit supplément fixe ajouté par-dessus.</dd>
+    <dt>Fixing</dt><dd>La valeur de l'Euribor relevée au début d'une période. C'est elle qui fixe le coupon variable de cette période.</dd>
+    <dt>Produit structuré</dt><dd>Un placement « sur mesure » dont les gains dépendent d'un sous-jacent (un indice ou une action). C'est comme un pari avec des règles écrites à l'avance : « si l'indice fait ceci à telle date, tu touches cela ».</dd>
+    <dt>Sous-jacent et niveau initial</dt><dd>Le sous-jacent, c'est ce qu'on surveille (par exemple un indice boursier). Le niveau initial, c'est sa valeur le jour du départ (la constatation initiale) : tout se mesure en % de ce niveau.</dd>
+    <dt>Barrière</dt><dd>Un seuil en % du niveau initial. Barrière à 70 % sur un indice parti de 5 000 pts = 3 500 pts. On compare le niveau constaté à ce seuil.</dd>
+    <dt>Autocall (rappel anticipé)</dt><dd>Le produit peut s'arrêter avant la fin : si à une date d'observation l'indice est au-dessus de la barrière de rappel, on te rend ton argent + les coupons, et c'est fini. Les dates d'après ne comptent plus.</dd>
+    <dt>Athéna</dt><dd>Autocall qui ne paie ses coupons qu'au moment du remboursement, mais avec effet mémoire : rappelé en année 3, tu touches 3 coupons d'un coup.</dd>
+    <dt>Phoenix</dt><dd>Autocall qui paie un coupon à chaque observation où l'indice n'a pas trop baissé (au-dessus de la barrière de coupon), même s'il n'est pas rappelé.</dd>
+    <dt>Effet mémoire</dt><dd>Un coupon raté n'est pas perdu : il est rattrapé la prochaine fois qu'un coupon est versé.</dd>
+    <dt>Digitale</dt><dd>Un coupon « tout ou rien » : au-dessus de la barrière, tu touches le coupon entier ; en dessous, 0. Pas de demi-coupon.</dd>
+    <dt>Protection du capital</dt><dd>À la fin, si l'indice est au-dessus de la barrière de protection, on te rend 100 %. En dessous, tu perds autant que l'indice : s'il a fait −45 %, on te rend 55 %.</dd>
+  </dl></section>
+  <section class="card hist"><h2 style="font-size:22px">Tes dernières notes</h2>
+    <p class="mut" id="avg" style="margin:6px 0 0;color:var(--mut)"></p>
+    <ol id="hist"></ol>
+  </section>
+</div>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const PTS=[3,3,3,3,4,4];
+/* ---- dates (UTC) ---- */
+const D=(y,m,d)=>new Date(Date.UTC(y,m-1,d));
+const iso=d=>d.toISOString().slice(0,10);
+const fr=d=>iso(d).split('-').reverse().join('/');
+const JOURS=['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
+const frj=d=>JOURS[d.getUTCDay()]+' '+fr(d);
+const wk=d=>d.getUTCDay()===0||d.getUTCDay()===6;
+const plus=(d,n)=>new Date(d.getTime()+n*864e5);
+const addBD=(d,n)=>{let x=d;while(n>0){x=plus(x,1);if(!wk(x))n--}return x};
+const adjF=d=>{let x=d;while(wk(x))x=plus(x,1);return x};
+const dim=(y,m)=>new Date(Date.UTC(y,m+1,0)).getUTCDate();
+const addM=(d,m)=>{const t=d.getUTCMonth()+m,y=d.getUTCFullYear()+Math.floor(t/12),mo=((t%12)+12)%12;return new Date(Date.UTC(y,mo,Math.min(d.getUTCDate(),dim(y,mo))))};
+const days=(a,b)=>Math.round((b-a)/864e5);
+const d30=(a,b)=>{let d1=a.getUTCDate(),d2=b.getUTCDate();if(d1===31)d1=30;if(d2===31&&d1===30)d2=30;return 360*(b.getUTCFullYear()-a.getUTCFullYear())+30*(b.getUTCMonth()-a.getUTCMonth())+(d2-d1)};
+/* ---- nombres ---- */
+const R=a=>a[Math.floor(Math.random()*a.length)];
+const ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const r2=x=>Math.round(x*100)/100;
+const eur=x=>x.toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
+const eur0=x=>x.toLocaleString('fr-FR')+' €';
+const pc=(x,n=2)=>x.toLocaleString('fr-FR',{minimumFractionDigits:n,maximumFractionDigits:3})+' %';
+const num=s=>{s=String(s).replace(/[\s  €%]/g,'');if(s.includes(',')&&s.includes('.'))s=s.replace(/\./g,'');return parseFloat(s.replace(',','.'))};
+const randTrade=()=>adjF(plus(D(2026,1,5),ri(0,540)));
+const ISS=['Croissanterie Lumière SA','Rail du Sud SA','Énergie Pastel','Banque Mirabelle','Ciment des Alpes','Vignobles Ardoise','Port de Lumen','Télécom Azur Nord','Brasserie Hublot','Laiterie Coquelicot'];
+const BANKS=['Banque Mirabelle','Crédit Ardoise','Banque du Phare','Société Lumen'];
+const isin=()=>'XF'+Array.from({length:10},()=>ri(0,9)).join('');
+const FREQ={1:'annuel',2:'semestriel'};
+
+/* ---- produits ---- */
+function bond(freq){
+  const N=R([250000,500000,1000000,2000000,5000000]),r=R([2.25,2.5,3,3.25,3.5,3.75,4,4.5]),y=ri(3,10);
+  const t=randTrade(),s=addBD(t,2),m=addM(s,12*y),f1=addM(s,12/freq),c=r2(N*r/100/freq),n=y*freq;
+  return {lvl:freq===1?'Facile':'Facile +',name:'Obligation '+R(ISS)+' '+pc(r)+' '+m.getUTCFullYear(),
+  sheet:[['Type','Obligation à taux fixe, achat à l\'émission à 100 %'],['Code ISIN (fictif)',isin()],['Sens','Achat (tu prêtes l\'argent)'],['Nominal',eur0(N)],['Coupon',pc(r)+' par an, payé '+(freq===1?'une fois par an':'tous les 6 mois')],['Date de trade',frj(t)],['Règlement','T+2 jours ouvrés'],['Durée',y+' ans à partir du règlement'],['Dates de coupon','Tous les '+(12/freq)+' mois à partir du règlement, non ajustées']],
+  what:'Une entreprise emprunte de l\'argent. Toi, tu achètes ses obligations : tu lui prêtes '+eur0(N)+'. Elle te paie '+pc(r)+' d\'intérêts par an, puis te rend ton argent à la fin.',
+  fields:[
+   {l:'Date de règlement',h:'Le jour où l\'argent part',t:'date',a:s,w:'Trade le '+frj(t)+', + 2 jours ouvrés (sans samedi ni dimanche) = '+frj(s)+'.'},
+   {l:'Date d\'échéance',h:'Fin du contrat',t:'date',a:m,w:'Règlement '+fr(s)+' + '+y+' ans = '+fr(m)+'.'},
+   {l:'Montant de chaque coupon',h:'En euros',t:'num',a:c,w:eur0(N)+' × '+pc(r)+(freq===2?' ÷ 2 (deux paiements par an)':'')+' = '+eur(c)+'.'},
+   {l:'Nombre total de coupons',h:'Sur toute la durée',t:'int',a:n,w:y+' ans × '+freq+' coupon'+(freq>1?'s':'')+' par an = '+n+'.'},
+   {l:'Date du premier coupon',h:'',t:'date',a:f1,w:'Règlement '+fr(s)+' + '+(12/freq)+' mois = '+fr(f1)+'.'},
+   {l:'Flux total reçu à l\'échéance',h:'Nominal + dernier coupon',t:'num',a:r2(N+c),w:'À la fin, on te rend le nominal ET on te paie le dernier coupon : '+eur0(N)+' + '+eur(c)+' = '+eur(N+c)+'.'}]};
+}
+function zero(){
+  const N=R([500000,1000000,2000000,3000000]),y=ri(3,10),p=R([82.5,85.2,87.4,88.75,90.1,91.6,93.3]);
+  const t=randTrade(),s=addBD(t,2),m=addM(s,12*y),paid=r2(N*p/100);
+  return {lvl:'Facile',name:'Zéro-coupon '+R(ISS)+' '+m.getUTCFullYear(),
+  sheet:[['Type','Obligation zéro-coupon'],['Code ISIN (fictif)',isin()],['Sens','Achat'],['Nominal',eur0(N)],['Prix d\'achat',pc(p)+' du nominal'],['Coupon','Aucun'],['Date de trade',frj(t)],['Règlement','T+2 jours ouvrés'],['Durée',y+' ans à partir du règlement'],['Remboursement','100 % du nominal à l\'échéance']],
+  what:'Pas d\'intérêts en cours de route. Tu paies moins cher aujourd\'hui ('+pc(p)+') et on te rend 100 % à la fin : ton gain, c\'est la différence.',
+  fields:[
+   {l:'Date de règlement',h:'',t:'date',a:s,w:'Trade '+frj(t)+' + 2 jours ouvrés = '+frj(s)+'.'},
+   {l:'Date d\'échéance',h:'',t:'date',a:m,w:fr(s)+' + '+y+' ans = '+fr(m)+'.'},
+   {l:'Nombre de coupons',h:'',t:'int',a:0,w:'Zéro-coupon = 0 coupon. C\'était un piège facile.'},
+   {l:'Montant payé au règlement',h:'En euros',t:'num',a:paid,w:eur0(N)+' × '+pc(p)+' = '+eur(paid)+'.'},
+   {l:'Montant reçu à l\'échéance',h:'',t:'num',a:N,w:'On te rend 100 % du nominal : '+eur(N)+'.'},
+   {l:'Gain total',h:'Reçu − payé',t:'num',a:r2(N-paid),w:eur(N)+' − '+eur(paid)+' = '+eur(N-paid)+'.'}]};
+}
+function depot(){
+  const N=R([1000000,2000000,5000000,10000000]),r=R([1.85,2.05,2.2,2.35,2.5,2.65]),mo=R([1,3,6,9,12]);
+  const t=randTrade(),s=addBD(t,2),raw=addM(s,mo),e=adjF(raw),n=days(s,e),it=r2(N*r/100*n/360);
+  return {lvl:'Moyen',name:'Dépôt à terme '+mo+' mois chez '+R(BANKS),
+  sheet:[['Type','Dépôt à terme (prêt court entre banques)'],['Sens','Tu places l\'argent (prêteur)'],['Nominal',eur0(N)],['Taux',pc(r)+' par an'],['Convention','Act/360'],['Date de trade',frj(t)],['Date de départ','T+2 jours ouvrés'],['Durée',mo+' mois'],['Date de fin','Départ + '+mo+' mois, décalée au jour ouvré suivant si c\'est un week-end'],['Paiement','Intérêts + nominal à la date de fin']],
+  what:'Tu bloques '+eur0(N)+' pendant '+mo+' mois chez une autre banque. À la fin, elle te rend la somme avec les intérêts, calculés sur le nombre réel de jours.',
+  fields:[
+   {l:'Date de départ',h:'',t:'date',a:s,w:'Trade '+frj(t)+' + 2 jours ouvrés = '+frj(s)+'.'},
+   {l:'Date de fin',h:'',t:'date',a:e,w:fr(s)+' + '+mo+' mois = '+frj(raw)+(raw.getTime()===e.getTime()?', jour ouvré, pas de décalage.':', week-end → jour ouvré suivant : '+frj(e)+'.')},
+   {l:'Nombre de jours',h:'Vrais jours du calendrier',t:'int',a:n,w:'On compte les jours réels entre le '+fr(s)+' et le '+fr(e)+' : '+n+' jours.'},
+   {l:'Convention de calcul',h:'',t:'sel',o:['Act/360','Act/365','30/360'],a:'Act/360',w:'C\'est écrit sur la fiche : Act/360. Toujours vérifier la convention avant de calculer.'},
+   {l:'Montant des intérêts',h:'En euros',t:'num',a:it,w:eur0(N)+' × '+pc(r)+' × '+n+' / 360 = '+eur(it)+'.'},
+   {l:'Montant remboursé à la fin',h:'Nominal + intérêts',t:'num',a:r2(N+it),w:eur0(N)+' + '+eur(it)+' = '+eur(N+it)+'.'}]};
+}
+function second(){
+  for(;;){
+    const N=R([500000,1000000,2000000,3000000]),r=R([2.5,3,3.25,3.75,4.25,4.75]),p=R([96.85,97.6,98.4,99.15,100.6,101.4,102.25,103.1]);
+    const iss=D(ri(2021,2024),ri(1,12),ri(1,28)),t=randTrade(),s=addBD(t,2);
+    const y=ri(2029,2034),m=D(y,iss.getUTCMonth()+1,iss.getUTCDate());
+    let lc=D(s.getUTCFullYear(),iss.getUTCMonth()+1,iss.getUTCDate());if(lc>s)lc=D(s.getUTCFullYear()-1,iss.getUTCMonth()+1,iss.getUTCDate());
+    const n=d30(lc,s);if(n<=0||lc<iss)continue;
+    const cc=r2(N*r/100*n/360),cl=r2(N*p/100);
+    return {lvl:'Avancé',name:'Achat sur le marché : '+R(ISS)+' '+pc(r)+' '+y,
+    sheet:[['Type','Obligation à taux fixe, achetée sur le marché (déjà émise)'],['Code ISIN (fictif)',isin()],['Sens','Achat'],['Nominal acheté',eur0(N)],['Coupon',pc(r)+' par an, payé une fois par an'],['Date d\'émission',fr(iss)],['Dates de coupon','Chaque '+iss.getUTCDate()+'/'+String(iss.getUTCMonth()+1).padStart(2,'0')+', non ajustées'],['Échéance',fr(m)],['Prix','Pied de coupon '+pc(p)],['Convention du coupon couru','30/360'],['Date de trade',frj(t)],['Règlement','T+2 jours ouvrés']],
+    what:'L\'obligation existe déjà, tu la rachètes à quelqu\'un. Il a « gagné » une partie du prochain coupon depuis le dernier paiement : tu lui rembourses ce coupon couru en plus du prix.',
+    fields:[
+     {l:'Date de règlement',h:'',t:'date',a:s,w:'Trade '+frj(t)+' + 2 jours ouvrés = '+frj(s)+'.'},
+     {l:'Date du dernier coupon payé',h:'Juste avant le règlement',t:'date',a:lc,w:'Les coupons tombent chaque '+fr(iss).slice(0,5)+'. Le dernier avant le '+fr(s)+' est le '+fr(lc)+'.'},
+     {l:'Jours courus (30/360)',h:'Du dernier coupon au règlement',t:'int',a:n,w:'En 30/360 chaque mois compte 30 jours : du '+fr(lc)+' au '+fr(s)+' = '+n+' jours.'},
+     {l:'Montant pied de coupon',h:'Nominal × prix',t:'num',a:cl,w:eur0(N)+' × '+pc(p)+' = '+eur(cl)+'.'},
+     {l:'Coupon couru',h:'En euros',t:'num',a:cc,w:eur0(N)+' × '+pc(r)+' × '+n+' / 360 = '+eur(cc)+'.'},
+     {l:'Montant total payé',h:'Pied de coupon + couru',t:'num',a:r2(cl+cc),w:eur(cl)+' + '+eur(cc)+' = '+eur(cl+cc)+'. C\'est le prix « plein coupon ».'}]};
+  }
+}
+function swap(){
+  const N=R([10000000,25000000,50000000,100000000]),fx=R([2.35,2.48,2.6,2.75,2.9,3.1]),eu=R([1.952,2.031,2.118,2.204,2.287,2.365]),sp=R([0,0.1,0.15,0.25]),y=ri(2,10);
+  const t=randTrade(),s=addBD(t,2),m=addM(s,12*y),p1=addM(s,3),n=days(s,p1),rt=Math.round((eu+sp)*1000)/1000,c1=r2(N*rt/100*n/360);
+  return {lvl:'Avancé',name:'Swap de taux '+y+' ans avec '+R(BANKS),
+  sheet:[['Type','Swap de taux d\'intérêt (fixe contre variable)'],['Nominal',eur0(N)+' (jamais échangé)'],['Date de trade',frj(t)],['Date de départ','T+2 jours ouvrés'],['Durée',y+' ans'],['Jambe fixe','Tu PAIES '+pc(fx)+' par an, une fois par an, 30/360'],['Jambe variable','Tu REÇOIS Euribor 3M + '+pc(sp)+', tous les 3 mois, Act/360'],['1er fixing Euribor 3M',pc(eu,3)],['Dates','Non ajustées']],
+  what:'Tu paies un taux fixe et tu reçois un taux variable sur '+eur0(N)+'. Personne ne s\'échange le nominal : il sert juste à calculer les intérêts.',
+  fields:[
+   {l:'Date de départ',h:'',t:'date',a:s,w:'Trade '+frj(t)+' + 2 jours ouvrés = '+frj(s)+'.'},
+   {l:'Date de fin',h:'',t:'date',a:m,w:fr(s)+' + '+y+' ans = '+fr(m)+'.'},
+   {l:'Coupon fixe annuel payé',h:'En euros',t:'num',a:r2(N*fx/100),w:'En 30/360, une année pleine = 360/360 = 1. Donc '+eur0(N)+' × '+pc(fx)+' = '+eur(N*fx/100)+'.'},
+   {l:'Nombre de coupons variables',h:'Sur toute la durée',t:'int',a:y*4,w:'Tous les 3 mois = 4 par an, × '+y+' ans = '+(y*4)+'.'},
+   {l:'Taux de la 1re période variable',h:'En %',t:'rate',a:rt,w:'Fixing '+pc(eu,3)+' + spread '+pc(sp)+' = '+pc(rt,3)+'.'},
+   {l:'Montant du 1er coupon variable reçu',h:'En euros',t:'num',a:c1,w:'Période du '+fr(s)+' au '+fr(p1)+' = '+n+' jours réels. '+eur0(N)+' × '+pc(rt,3)+' × '+n+' / 360 = '+eur(c1)+'.'}]};
+}
+/* ---- produits structurés ---- */
+const UNDER=['Indice Lumen 50','Indice Euro Pastel 40','Action Croissanterie Lumière SA','Action Énergie Pastel','Indice Ardoise Europe 30'];
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const pts=x=>x.toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+' pts';
+function baseSD(){const S0=r2(ri(300000,800000)/100),t0=randTrade();return {S0,t0,U:R(UNDER)}}
+function athena(){
+  const N=R([100000,250000,500000,1000000]),Y=ri(4,8),c=R([5,6,7,8,9.5]),ac=R([100,100,95]),pr=R([50,55,60,65]);
+  const {S0,t0,U}=baseSD(),obs=Array.from({length:Y},(_,k)=>adjF(addM(t0,12*(k+1))));
+  const auto=Math.random()<0.6?ri(1,Y):0;let fin='';const P=[];
+  for(let i=1;i<=Y;i++){let p;
+    if(auto&&i===auto)p=rnd(ac+1.5,ac+22);else if(auto&&i>auto)p=rnd(40,130);
+    else if(i<Y)p=rnd(Math.max(pr-12,35),ac-2);
+    else{fin=R(['prot','loss']);p=fin==='prot'?rnd(pr+2,ac-2):rnd(pr-25,pr-2)}
+    P.push(r2(S0*p/100))}
+  const B=r2(S0*ac/100),BP=r2(S0*pr/100),pl=L=>(L/S0*100).toLocaleString('fr-FR',{minimumFractionDigits:1,maximumFractionDigits:1})+' %',end=auto||Y;
+  const trace=P.slice(0,end).map((L,i)=>'année '+(i+1)+' : '+pl(L)+(L>=B?' ≥ '+ac+' %':' < '+ac+' %')).join(' ; ');
+  const date=obs[end-1],cp=auto?r2(N*c/100*auto):0,L=P[Y-1];
+  const tot=auto?r2(N+cp):L>=BP?N:r2(N*L/S0);
+  const f1=addM(t0,12);
+  return {lvl:'Structuré',name:'Athéna '+U+' '+Y+' ans, coupon '+pc(c,1),
+  sheet:[['Type','Autocall Athéna (produit structuré)'],['Sous-jacent',U],['Nominal investi',eur0(N)],['Date de constatation initiale',frj(t0)],['Niveau initial',pts(S0)],['Durée maximale',Y+' ans'],['Observations','Une par an, à la date anniversaire de la constatation initiale, décalée au jour ouvré suivant si week-end'],['Barrière de rappel',ac+' % du niveau initial'],['Coupon',pc(c,1)+' par année écoulée, versé seulement en cas de remboursement anticipé ou si l\'indice est ≥ la barrière de rappel à la dernière observation (effet mémoire)'],['Protection du capital à l\'échéance','Jusqu\'à une baisse de '+(100-pr)+' % (barrière à '+pr+' %)'],['Remboursement','À la date d\'observation où le produit s\'arrête'],...P.map((L,i)=>['Niveau constaté, année '+(i+1),pts(L)])],
+  what:'Chaque année on regarde '+U+'. Dès qu\'il est au-dessus de la barrière de rappel, le produit s\'arrête : on te rend ton argent + '+pc(c,1)+' par année passée. S\'il n\'est jamais au-dessus, on attend la fin : tu récupères ton capital, sauf si l\'indice a trop baissé.',
+  fields:[
+   {l:'Date de la 1re observation',h:'',t:'date',a:obs[0],w:'Constatation initiale '+fr(t0)+' + 12 mois = '+frj(f1)+(f1.getTime()===obs[0].getTime()?'.':' → week-end, donc jour ouvré suivant : '+frj(obs[0])+'.')},
+   {l:'Barrière de rappel',h:'En points',t:'num',u:'pts',a:B,w:pts(S0)+' × '+ac+' % = '+pts(B)+'.'},
+   {l:'Barrière de protection',h:'En points',t:'num',u:'pts',a:BP,w:pts(S0)+' × '+pr+' % = '+pts(BP)+'.'},
+   {l:'Date de remboursement',h:'Quand le produit s\'arrête',t:'date',a:date,w:'En % du niveau initial : '+trace+'. '+(auto?'Première fois au-dessus de la barrière en année '+auto+' : le produit est rappelé le '+frj(date)+'. Les années suivantes ne comptent plus.':'Jamais au-dessus de la barrière de rappel : le produit va jusqu\'à la fin, le '+frj(date)+'.')},
+   {l:'Coupon versé',h:'En euros, 0 si aucun',t:'num',a:cp,w:auto?'Effet mémoire : tu touches les coupons de toutes les années écoulées. '+eur0(N)+' × '+pc(c,1)+' × '+auto+' an'+(auto>1?'s':'')+' = '+eur(cp)+'.':'Pas de rappel et indice sous la barrière à la fin : l\'Athéna ne verse aucun coupon. 0 €.'},
+   {l:'Capital remboursé + coupon',h:'Montant total versé à la fin',t:'num',a:tot,w:auto?eur0(N)+' + '+eur(cp)+' = '+eur(tot)+'.':L>=BP?'Niveau final '+pl(L)+', au-dessus de la barrière de protection ('+pr+' %) : on te rend 100 % du capital, '+eur(tot)+'.':'Niveau final '+pl(L)+', sous la barrière de protection ('+pr+' %) : tu subis toute la baisse. '+eur0(N)+' × '+pts(L)+' / '+pts(S0)+' = '+eur(tot)+'.'}]};
+}
+function phoenix(){
+  const N=R([100000,250000,500000,1000000]),Y=ri(3,5),n=2*Y,c=R([2,2.5,3,3.5]),cb=R([60,65,70]),ac=100,pr=cb-R([5,10]),mem=Math.random()<0.5;
+  const {S0,t0,U}=baseSD(),obs=Array.from({length:n},(_,k)=>adjF(addM(t0,6*(k+1))));
+  const auto=Math.random()<0.55?ri(2,n):0;const P=[];
+  for(let i=1;i<=n;i++){let p;
+    if(auto&&i===auto)p=rnd(ac+1.5,ac+20);else if(auto&&i>auto)p=rnd(40,125);
+    else if(i<n)p=Math.random()<0.5?rnd(Math.max(pr-10,35),cb-2):rnd(cb+2,ac-2);
+    else{const k=R(['cp','prot','loss']);p=k==='cp'?rnd(cb+2,ac-2):k==='prot'?rnd(pr+1.5,cb-1.5):rnd(pr-20,pr-2)}
+    P.push(r2(S0*p/100))}
+  const CB=r2(S0*cb/100),B=r2(S0*ac/100),BP=r2(S0*pr/100),pl=L=>(L/S0*100).toLocaleString('fr-FR',{minimumFractionDigits:1,maximumFractionDigits:1})+' %',end=auto||n,u=r2(N*c/100);
+  let cnt=0,units=0,miss=0;const tr=[];
+  for(let i=0;i<end;i++){const L=P[i];if(L>=CB){const k=mem?1+miss:1;cnt++;units+=k;tr.push('obs. '+(i+1)+' : '+pl(L)+' → coupon'+(k>1?' ×'+k+' (mémoire)':''));miss=0}else{miss++;tr.push('obs. '+(i+1)+' : '+pl(L)+' → rien'+(mem?' (mis en mémoire)':''))}}
+  const tc=r2(u*units),L=P[n-1],cap=auto?N:L>=BP?N:r2(N*L/S0),date=obs[end-1];
+  return {lvl:'Structuré',name:'Phoenix '+(mem?'mémoire ':'')+U+' '+Y+' ans',
+  sheet:[['Type','Autocall Phoenix'+(mem?' avec effet mémoire':'')+' (produit structuré)'],['Sous-jacent',U],['Nominal investi',eur0(N)],['Date de constatation initiale',frj(t0)],['Niveau initial',pts(S0)],['Durée maximale',Y+' ans'],['Observations','Tous les 6 mois à partir de la constatation initiale, décalées au jour ouvré suivant si week-end'],['Coupon',pc(c,1)+' par semestre, versé si le sous-jacent est ≥ '+cb+' % du niveau initial'+(mem?'. Effet mémoire : un coupon raté est rattrapé dès qu\'un coupon est versé':'. Pas d\'effet mémoire : un coupon raté est perdu')],['Barrière de rappel',ac+' %, testée à chaque observation à partir de la 2e'],['Protection du capital à l\'échéance','Barrière à '+pr+' %'],['Remboursement','À la date d\'observation où le produit s\'arrête'],...P.map((L,i)=>['Niveau constaté, observation '+(i+1),pts(L)])],
+  what:'Tous les 6 mois, tu touches un coupon si '+U+' n\'a pas trop baissé (au-dessus de '+cb+' %). S\'il est revenu au-dessus de son niveau de départ, le produit s\'arrête et on te rend ton argent. Sinon, on va jusqu\'au bout.',
+  fields:[
+   {l:'Barrière de coupon',h:'En points',t:'num',u:'pts',a:CB,w:pts(S0)+' × '+cb+' % = '+pts(CB)+'.'},
+   {l:'Barrière de rappel',h:'En points',t:'num',u:'pts',a:B,w:pts(S0)+' × '+ac+' % = '+pts(B)+'.'},
+   {l:'Date de remboursement',h:'',t:'date',a:date,w:auto?'Première observation (à partir de la 2e) au-dessus de 100 % : observation '+auto+' ('+pl(P[auto-1])+'). Rappel le '+frj(date)+'.':'Jamais au-dessus de 100 % : on va jusqu\'à l\'échéance, le '+frj(date)+'.'},
+   {l:'Nombre d\'observations avec coupon',h:'',t:'int',a:cnt,w:tr.join(' ; ')+'. Total : '+cnt+'.'},
+   {l:'Total des coupons reçus',h:'En euros',t:'num',a:tc,w:'Un coupon = '+eur0(N)+' × '+pc(c,1)+' = '+eur(u)+'. '+(mem?'Avec la mémoire, '+units+' coupon'+(units>1?'s':'')+' payé'+(units>1?'s':'')+' au total':cnt+' coupon'+(cnt>1?'s':''))+' → '+eur(tc)+'.'},
+   {l:'Capital remboursé',h:'Sans les coupons',t:'num',a:cap,w:auto?'Rappel anticipé : 100 % du capital, '+eur(cap)+'.':L>=BP?'Niveau final '+pl(L)+' ≥ '+pr+' % : capital protégé, '+eur(cap)+'.':'Niveau final '+pl(L)+' < '+pr+' % : tu subis la baisse. '+eur0(N)+' × '+pts(L)+' / '+pts(S0)+' = '+eur(cap)+'.'}]};
+}
+function digit(){
+  const N=R([100000,250000,500000,1000000]),Y=ri(3,6),c=R([3,3.5,4,4.5,5]),b=R([90,95,100]);
+  const {S0,t0,U}=baseSD(),obs=Array.from({length:Y},(_,k)=>adjF(addM(t0,12*(k+1))));
+  const P=Array.from({length:Y},()=>r2(S0*(Math.random()<0.5?rnd(b+1.5,b+25):rnd(b-25,b-1.5))/100));
+  const BB=r2(S0*b/100),pl=L=>(L/S0*100).toLocaleString('fr-FR',{minimumFractionDigits:1,maximumFractionDigits:1})+' %',u=r2(N*c/100),cnt=P.filter(L=>L>=BB).length,last=P[Y-1]>=BB,atM=r2(N+(last?u:0));
+  return {lvl:'Structuré',name:'Digitale '+U+' '+Y+' ans, '+pc(c,1),
+  sheet:[['Type','Digitale à capital protégé (produit structuré)'],['Sous-jacent',U],['Nominal investi',eur0(N)],['Date de constatation initiale',frj(t0)],['Niveau initial',pts(S0)],['Durée',Y+' ans, pas de remboursement anticipé'],['Observations','Une par an, à la date anniversaire, décalée au jour ouvré suivant si week-end'],['Coupon',pc(c,1)+' du nominal si le sous-jacent est ≥ '+b+' % du niveau initial, sinon 0 (tout ou rien)'],['Capital à l\'échéance','Protégé à 100 %'],['Paiement','Coupons et capital versés à la date d\'observation'],...P.map((L,i)=>['Niveau constaté, année '+(i+1),pts(L)])],
+  what:'Un pari « tout ou rien » chaque année : si '+U+' est au-dessus de la barrière, tu touches '+pc(c,1)+', sinon rien. Ton capital, lui, est rendu en entier à la fin.',
+  fields:[
+   {l:'Barrière du coupon',h:'En points',t:'num',u:'pts',a:BB,w:pts(S0)+' × '+b+' % = '+pts(BB)+'.'},
+   {l:'Date d\'échéance',h:'Dernière observation',t:'date',a:obs[Y-1],w:fr(t0)+' + '+Y+' ans = '+fr(addM(t0,12*Y))+(addM(t0,12*Y).getTime()===obs[Y-1].getTime()?'.':' → week-end, donc '+frj(obs[Y-1])+'.')},
+   {l:'Montant d\'un coupon',h:'En euros',t:'num',a:u,w:eur0(N)+' × '+pc(c,1)+' = '+eur(u)+'.'},
+   {l:'Nombre de coupons versés',h:'',t:'int',a:cnt,w:P.map((L,i)=>'année '+(i+1)+' : '+pl(L)+(L>=BB?' → coupon':' → rien')).join(' ; ')+'. Total : '+cnt+'.'},
+   {l:'Total des coupons',h:'En euros',t:'num',a:r2(u*cnt),w:cnt+' × '+eur(u)+' = '+eur(u*cnt)+'.'},
+   {l:'Montant reçu à l\'échéance',h:'Ce jour-là seulement',t:'num',a:atM,w:'Capital 100 % = '+eur0(N)+(last?' + coupon de la dernière année ('+pl(P[Y-1])+' ≥ '+b+' %) '+eur(u)+' = '+eur(atM)+'.':'. Dernière année sous la barrière ('+pl(P[Y-1])+') : pas de coupon. Total '+eur(atM)+'.')}]};
+}
+const PRODS=[['Obligation annuelle','Facile',()=>bond(1)],['Zéro-coupon','Facile',zero],['Obligation semestrielle','Facile +',()=>bond(2)],['Dépôt à terme','Moyen',depot],['Achat avec coupon couru','Avancé',second],['Swap de taux','Avancé',swap],['Digitale','Structuré',digit],['Athéna','Structuré',athena],['Phoenix','Structuré',phoenix]];
+
+/* ---- interface ---- */
+let cur=null,kind=-1,done=false,hist=[];
+try{hist=JSON.parse(localStorage.getItem('bk-hist')||'[]')}catch(e){}
+$('chips').innerHTML='<button type="button" data-k="-1" aria-pressed="true">Au hasard</button>'+PRODS.map((p,i)=>'<button type="button" data-k="'+i+'" aria-pressed="false">'+p[0]+'<small>'+p[1]+'</small></button>').join('');
+$('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;kind=+b.dataset.k;for(const x of $('chips').children)x.setAttribute('aria-pressed',x===b);load()});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function load(){
+  cur=(kind<0?R(PRODS):PRODS[kind])[2]();done=false;
+  $('lvl').textContent='Niveau '+cur.lvl;$('pname').textContent=cur.name;$('what').textContent=cur.what;
+  $('sheet').innerHTML=cur.sheet.map(([a,b])=>'<tr><td>'+esc(a)+'</td><td>'+esc(b)+'</td></tr>').join('');
+  $('tid').textContent='N° '+ri(100000,999999);
+  $('fields').innerHTML=cur.fields.map((f,i)=>{
+    const inp=f.t==='date'?'<input type="date" id="i'+i+'">':f.t==='sel'?'<select id="i'+i+'"><option value="">Choisir…</option>'+f.o.map(o=>'<option>'+o+'</option>').join('')+'</select>':'<input type="text" inputmode="decimal" id="i'+i+'" placeholder="'+(f.u==='pts'?'ex. 4 250,75':f.t==='rate'?'ex. 2,35':f.t==='int'?'ex. 12':'ex. 12 500,00')+'" autocomplete="off">';
+    return '<div class="f" id="f'+i+'"><label for="i'+i+'">'+esc(f.l)+' <small>'+PTS[i]+' points'+(f.h?' · '+esc(f.h):'')+'</small></label>'+inp+'<div class="fb" id="b'+i+'" hidden></div></div>'}).join('');
+  $('score').hidden=true;$('check').disabled=false;
+}
+function good(f,v){
+  if(v==='')return false;
+  if(f.t==='date')return v===iso(f.a);
+  if(f.t==='sel')return v===f.a;
+  const x=num(v);if(isNaN(x))return false;
+  if(f.t==='int')return x===f.a;
+  if(f.t==='rate')return Math.abs(x-f.a)<0.0006;
+  return Math.abs(x-f.a)<=0.51;
+}
+function shown(f){return f.t==='date'?frj(f.a):f.t==='sel'?f.a:f.t==='int'?String(f.a):f.t==='rate'?pc(f.a,3):f.u==='pts'?pts(f.a):eur(f.a)}
+$('check').addEventListener('click',()=>{
+  if(done)return;done=true;let tot=0;
+  cur.fields.forEach((f,i)=>{const ok=good(f,$('i'+i).value.trim());if(ok)tot+=PTS[i];
+    $('f'+i).className='f '+(ok?'ok':'no');const b=$('b'+i);b.hidden=false;
+    b.innerHTML='<b>'+(ok?'Juste. ':'Faux. Bonne réponse : '+esc(shown(f))+'. ')+'</b>'+esc(f.w)});
+  $('note').textContent=tot+' / 20';
+  $('noteTxt').textContent=tot===20?'Booking parfait, aucun paiement ne part de travers.':tot>=14?'Bon booking. Relis les champs en rouge.':tot>=10?'Moyen : lis les explications en rouge, puis refais un produit du même type.':'Pas encore. Lis le lexique, puis réessaie un produit du même type.';
+  $('score').hidden=false;$('check').disabled=true;
+  hist.unshift({n:cur.name,s:tot});hist=hist.slice(0,10);try{localStorage.setItem('bk-hist',JSON.stringify(hist))}catch(e){}
+  showHist();$('score').scrollIntoView({block:'nearest',behavior:'smooth'});
+});
+$('again').onclick=load;
+$('form').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();$('check').click()}});
+function showHist(){
+  if(!hist.length){$('avg').textContent='Aucun ticket corrigé pour l\'instant.';$('hist').innerHTML='';return}
+  const a=hist.reduce((s,h)=>s+h.s,0)/hist.length;
+  $('avg').textContent='Moyenne sur tes '+hist.length+' derniers tickets : '+a.toLocaleString('fr-FR',{maximumFractionDigits:1})+' / 20';
+  $('hist').innerHTML=hist.map(h=>'<li><strong>'+h.s+'/20</strong> · '+esc(h.n)+'</li>').join('');
+}
+$('reset').onclick=()=>{done=false;cur.fields.forEach((f,i)=>{$('i'+i).value='';$('f'+i).className='f';$('b'+i).hidden=true});$('score').hidden=true;$('check').disabled=false};
+load();showHist();
+}
+</script>
+</body>
+</html>
