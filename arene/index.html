@@ -73,7 +73,7 @@ canvas{display:block;width:100%;height:min(66vh,620px);background:#26381f;border
   </div>
   <div id="wait" class="box" style="margin-top:14px" hidden><p class="mut" style="margin:0">Code du duel, à envoyer à ton pote :</p><div class="code" id="wCode"></div><p id="wMsg" style="margin:0"></p><button id="bCancel">Annuler</button></div>
   <p id="mMsg" style="margin-top:12px;color:var(--a);font-weight:700"></p>
-  <div class="keys"><b>Commandes :</b> clic droit (ou gauche) sur le sol pour te déplacer, sur un ennemi pour l'attaquer. Sorts : <b>Q W E R</b> (ou <b>A Z E R</b> sur clavier français), visés vers ta souris. <b>B</b> pour rentrer à la base. La boutique marche quand tu es dans ta base (la zone lumineuse à ton bout de la carte). Le sort R se débloque au niveau 4.</div>
+  <div class="keys"><b>Commandes :</b> clic droit (ou gauche) sur le sol pour te déplacer, sur un ennemi pour l'attaquer. Sorts : <b>A Z E R</b>, visés vers ta souris. <b>B</b> pour rentrer à la base. La boutique marche quand tu es dans ta base (la zone lumineuse à ton bout de la carte). Le sort R se débloque au niveau 4.</div>
 </section>
 
 <section class="game" id="game" hidden>
@@ -300,7 +300,7 @@ function hud(){if(!V)return;const h=V.h,c=CH[h.ch];
   $('hName').textContent=h.name+' · '+c.n;$('hLvl').textContent='Niveau '+h.lvl;
   $('hHp').style.width=(h.hp/h.mx*100)+'%';$('hXp').style.width=(h.lvl>=12?100:h.xp/h.nx*100)+'%';
   $('sHp').textContent=h.hp+' / '+h.mx;$('sAd').textContent=h.ad;$('sGold').textContent=h.gold;$('sKda').textContent=h.k+' / '+h.d;$('sCs').textContent=h.cs;
-  $('abil').innerHTML=['q','w','e','r'].map(k=>{const a=c.ab[k],cd=h.cd[k],lock=k==='r'&&h.lvl<4;return '<button class="ab" data-k="'+k+'" title="'+esc(a.d)+'"><span><b>'+k.toUpperCase()+'</b>'+esc(a.n)+(k==='e'&&h.e?' ✦':'')+'</span>'+(lock?'<span class="cd">niv. 4</span>':cd>0?'<span class="cd">'+Math.ceil(cd)+'</span>':'')+'</button>'}).join('')+'<button class="ab" data-k="b"><span><b>B</b>Base</span></button>';
+  $('abil').innerHTML=['q','w','e','r'].map(k=>{const a=c.ab[k],cd=h.cd[k],lock=k==='r'&&h.lvl<4;return '<button class="ab" data-k="'+k+'" title="'+esc(a.d)+'"><span><b>'+LBL[k]+'</b>'+esc(a.n)+(k==='e'&&h.e?' ✦':'')+'</span>'+(lock?'<span class="cd">niv. 4</span>':cd>0?'<span class="cd">'+Math.ceil(cd)+'</span>':'')+'</button>'}).join('')+'<button class="ab" data-k="b"><span><b>B</b>Base</span></button>';
   $('shopTxt').textContent=h.fount?(h.dead?'Tu peux acheter pendant ta mort':'Tu es dans ta base : achète !'):'Retourne à ta base pour acheter';
   $('shop').innerHTML=ITEMS.map(it=>'<button class="it" data-i="'+it.id+'" '+(!h.fount||h.gold<it.c||h.items.length>=6||(it.one&&h.items.includes(it.id))?'disabled':'')+'>'+esc(it.n)+'<small>'+it.c+' or · '+esc(it.d)+'</small></button>').join('');
   $('inv').textContent='Objets ('+h.items.length+'/6) : '+(h.items.map(i=>ITEMS.find(x=>x.id===i).n).join(', ')||'aucun');
@@ -317,7 +317,7 @@ cv.addEventListener('pointerdown',e=>{e.preventDefault();const w=world(e);mouse=
   send(tgt?{o:{type:'att',id:tgt}}:{o:{type:'move',x:w.x,y:w.y}});
   fx2(w)});
 let clickFx=null;function fx2(w){clickFx={x:w.x,y:w.y,t:performance.now()}}
-const KEYS={q:'q',a:'q',w:'w',z:'w',e:'e',r:'r'};
+const KEYS={a:'q',z:'w',e:'e',r:'r'};const LBL={q:'A',w:'Z',e:'E',r:'R'};
 addEventListener('keydown',e=>{if($('game').hidden||e.target.tagName==='INPUT')return;const k=e.key.toLowerCase();if(KEYS[k]){send({c:KEYS[k],x:mouse.x,y:mouse.y});e.preventDefault()}if(k==='b')send({rec:1})});
 $('abil').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.k;if(k==='b')return send({rec:1});
   let x=mouse.x,y=mouse.y;if(V){const en=V.u.find(u=>u[1]==='hero'&&u[2]!==me&&!u[8][2]);if(en&&(k==='q'||k==='r')){const p=sm[en[0]]||{x:en[3],y:en[4]};x=p.x;y=p.y}}send({c:k,x,y})});
@@ -328,7 +328,7 @@ function send(m){if(mode==='guest'){if(conn&&conn.open)conn.send({t:'in',m})}els
 let peer=null,conn=null,loopId=0,sendAcc=0,last=0,pick='bibs',hostInfo=null;
 const nick=()=>($('nick').value.trim()||CH[pick].n).slice(0,14);
 try{$('nick').value=localStorage.getItem('arene-nick')||'';pick=localStorage.getItem('arene-pick')||'bibs'}catch(e){}
-function champCards(){$('champs').innerHTML=Object.entries(CH).map(([k,c])=>'<button class="ch" data-c="'+k+'" aria-pressed="'+(pick===k)+'"><svg viewBox="0 0 80 80"><circle cx="40" cy="44" r="30" fill="'+TC[0]+'"/><circle cx="40" cy="44" r="25" fill="'+c.col+'"/><text x="40" y="53" text-anchor="middle" font-family="Cinzel,serif" font-weight="900" font-size="26" fill="#1a1206">'+c.n[0]+'</text>'+(k==='bibs'?'<path d="M30 22 L40 6 L50 22Z" fill="#fff6d0"/>':'<path d="M62 22 L74 8" stroke="#5a2a14" stroke-width="5"/>')+'</svg><span><h3>'+c.n+'</h3><small>'+c.role+'</small><ul>'+['q','w','e','r'].map(x=>'<li><b>'+x.toUpperCase()+'</b> '+c.ab[x].n+' : '+c.ab[x].d.toLowerCase()+'</li>').join('')+'</ul></span></button>').join('')}
+function champCards(){$('champs').innerHTML=Object.entries(CH).map(([k,c])=>'<button class="ch" data-c="'+k+'" aria-pressed="'+(pick===k)+'"><svg viewBox="0 0 80 80"><circle cx="40" cy="44" r="30" fill="'+TC[0]+'"/><circle cx="40" cy="44" r="25" fill="'+c.col+'"/><text x="40" y="53" text-anchor="middle" font-family="Cinzel,serif" font-weight="900" font-size="26" fill="#1a1206">'+c.n[0]+'</text>'+(k==='bibs'?'<path d="M30 22 L40 6 L50 22Z" fill="#fff6d0"/>':'<path d="M62 22 L74 8" stroke="#5a2a14" stroke-width="5"/>')+'</svg><span><h3>'+c.n+'</h3><small>'+c.role+'</small><ul>'+['q','w','e','r'].map(x=>'<li><b>'+LBL[x]+'</b> '+c.ab[x].n+' : '+c.ab[x].d.toLowerCase()+'</li>').join('')+'</ul></span></button>').join('')}
 champCards();
 $('champs').addEventListener('click',e=>{const b=e.target.closest('.ch');if(!b)return;pick=b.dataset.c;try{localStorage.setItem('arene-pick',pick)}catch(x){}champCards()});
 function saveNick(){try{localStorage.setItem('arene-nick',$('nick').value.trim())}catch(e){}}
